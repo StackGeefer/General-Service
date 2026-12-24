@@ -93,8 +93,9 @@
       return ks.length ? '<div class="note hitung">' + ks.filter(function (p) { return vk(p[0]); }).map(function (p) { var t = a[p[0]] + b[p[0]], x = t / vk(p[0]); return '<div class="ukur"><span>' + esc(pendek(p)) + ', ' + G.monthName(m) + '</span><b>' + G.nf(Math.round(t)) + ' dari ' + G.nf(vk(p[0])) + ' ' + p[2] + '</b>' + G.meter(x, x > 1 ? 'warn' : '', G.pct(x) + ' dari volume kontrak') + '</div>'; }).join('') + (rp ? '<div class="ukur"><span>Perkiraan biaya reservasi ini</span><b>' + G.rp(rp) + '</b></div>' : '') + '</div>' : '';
     },
     pdfBulan: function (m) { var r = rincian(m); return r ? G.pdfRincian(Object.assign({ file: 'Rincian Pekerjaan Babat ' + m }, r)) : G.toast('Belum ada volume untuk ' + G.monthName(m), true); },
-    spkRinci: function (m) { return rincian(m); }
+    spkRinci: function (m) { return rincian(m); }, riwayat: bagian
   });
+  G.rsv.bulan(S);
   function pendek(p) { return p[1].replace(/^Pembabatan rumput Area /, 'Rumput ').replace(/^Penebangan pohon diameter /, 'Pohon ').replace(/^Pengangkutan.*/, 'Sampah'); }
   // Lampiran SPK: volume satu bulan menurut jenis pekerjaan. Memakai laporan vendor bila sudah ada, selain itu reservasi bulan itu
   function rincian(m) {
@@ -105,12 +106,12 @@
   }
 
   // ---------- Riwayat dan rekap ----------
-  async function view(v) {
-    S.bln = S.bln || G.today().slice(0, 7);
+  async function bagian() {
     await Promise.all(['babat-lokasi', 'babat-rekap', 'pohon', nama(S.bln)].map(function (n) { return DB.get(n); }).concat([G.mod.kontrak.muat(), R.muat(S.bln), R.muat(G.blnTambah(S.bln, -11))]));
     var ed = G.canEdit(), ada = !!rb(S.bln), s = simpanan(S.bln) || {};
-    v.innerHTML = '<div class="toolbar filt">' + G.chips([['rsv', 'Reservasi'], ['rekap', 'Rekap bulanan'], ['lokasi', 'Lokasi per minggu'], ['pohon', 'Penebangan pohon']], S.tab, 'babat.tab') + '<span class="spacer"></span>' + (S.tab === 'rsv' ? R.tombol(S.bln) : S.tab === 'pohon' ? (ed ? G.btn('Catat penebangan', 'babat.phnForm') : '') : G.btn('PDF laporan', 'babat.pdf', { dis: !ada }) + G.btn('Export Excel', 'babat.excel', { dis: !ada }) + (ed ? unggah() : '')) + '</div>' +
-      G.navBln(S.bln, 'babat.bln', S.tab === 'rsv' ? '' : s.lv ? 'memakai laporan atau isian per lokasi' : ada ? 'dihitung dari reservasi yang selesai' : 'belum ada pekerjaan yang selesai') + (S.tab === 'rsv' ? R.riwayat(S.bln) : ({ rekap: hRekap, lokasi: hLokasi, pohon: hPohon })[S.tab]()) + D.html();
+    return { ket: S.tab === 'rsv' ? '' : s.lv ? 'memakai laporan atau isian per lokasi' : ada ? 'dihitung dari reservasi yang selesai' : 'belum ada pekerjaan yang selesai',
+      tab: G.chips([['rsv', 'Reservasi'], ['rekap', 'Rekap bulanan'], ['lokasi', 'Lokasi per minggu'], ['pohon', 'Penebangan pohon']], S.tab, 'babat.tab') + '<span class="spacer"></span>' + (S.tab === 'rsv' ? R.tombol(S.bln) : S.tab === 'pohon' ? (ed ? G.btn('Catat penebangan', 'babat.phnForm') : '') : G.btn('PDF laporan', 'babat.pdf', { dis: !ada }) + G.btn('Export Excel', 'babat.excel', { dis: !ada }) + (ed ? unggah() : '')),
+      isi: (S.tab === 'rsv' ? R.riwayat(S.bln) : ({ rekap: hRekap, lokasi: hLokasi, pohon: hPohon })[S.tab]()) + D.html() };
   }
   function unggah(c) { return '<label class="btn ' + (c || '') + '" tabindex="0">Upload Excel bulanan<input type="file" data-chg="babat.impor" accept=".xlsx" hidden></label>'; }
 
@@ -218,7 +219,6 @@
   function kolomL() { return [['Area', 20], ['Kelompok', 34], ['Sub kelompok', 40], ['Lokasi', 40], ['Luas', 12, '#,##0.00'], ['Satuan', 9], ['Minggu I', 13, '#,##0.00'], ['Minggu II', 13, '#,##0.00'], ['Minggu III', 13, '#,##0.00'], ['Minggu IV', 13, '#,##0.00'], ['Jumlah', 14, '#,##0.00']]; }
   function info() { var k = G.mod.kontrak.satu(atur().k) || {}; return [['Pekerjaan', k.judul || 'Pembabatan rumput dan pengangkutan sampah'], ['Lokasi', 'Rantau Field'], ['Perusahaan', k.vendor || '-'], ['Nomor kontrak', k.no || '-'], ['Periode', G.monthName(S.bln)]]; }
 
-  G.routes['babat-riwayat'] = { t: 'Riwayat Babat', s: 'Riwayat reservasi, volume per lokasi, dan rekap bulanan', need: ['master'], view: view };
   G.mod.babat = {
     tab: function (el) { if (D.tahan()) return; S.tab = el.getAttribute('data-v'); G.render(); }, bln: function (el) { if (D.tahan()) return; S.bln = el.getAttribute('data-v'); G.render(); },
     area: function (el) { S.a = el.getAttribute('data-v'); S.g = ''; S.n = 60; G.render(); }, grup: function (el) { S.g = el.value; S.n = 60; G.render(); }, cari: function (el) { S.q = el.value; S.n = 60; G.renderKeep(el); }, nol: function () { S.nol = !S.nol; S.n = 60; G.render(); }, lagi: function () { S.n += 120; G.renderKeep(); },

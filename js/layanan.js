@@ -75,16 +75,17 @@
       jenis({ k: 'mess', t: 'Mess Medan', barisT: 'Kebutuhan mess', tambah: 'Tambah kebutuhan', gs: true, baru: { q: 1, s: 'Bulan' } }, 'Kebutuhan', ['PDAM', 'Listrik', 'Internet', 'Kebersihan']),
       jenis({ k: 'mob', t: 'Mobilisasi', barisT: 'Pekerjaan', tambah: 'Tambah pekerjaan', keg: 'Kegiatan', kegPh: 'Mis. angkut perlengkapan acara', lok: 'Dari dan ke', lokPh: 'Mis. Rantau ke Medan' }, 'Pekerjaan', ['Mobilisasi', 'Sewa kendaraan', 'Angkut barang'])
     ],
-    lokasi: function () { return []; }
+    lokasi: function () { return []; }, riwayat: bagian
   });
+  G.rsv.bulan(S);
 
   // ---------- Riwayat dan rekap ----------
-  async function view(v) {
-    S.bln = S.bln || G.today().slice(0, 7);
+  async function bagian() {
     await Promise.all([DB.get(berkas(S.bln)), DB.get('rapat-' + S.bln.slice(0, 4)), G.mod.kontrak.muat(), R.muat(S.bln)]);
     var l = isi(), ed = G.canEdit(), T = S.tab;
-    v.innerHTML = '<div class="toolbar filt">' + G.chips([['rsv', 'Reservasi'], ['rekap', 'Rekap tagihan'], ['konsumsi', 'Konsumsi rapat'], ['lain', 'Biaya lain']], T, 'layanan.tab') + '<span class="spacer"></span>' + (T === 'rsv' ? R.tombol(S.bln) : (T === 'lain' ? '' : G.btn(T === 'konsumsi' ? 'PDF rekap konsumsi' : 'PDF rekap tagihan', 'layanan.pdf', { dis: !l.length })) + G.btn('Export Excel', 'layanan.excel', { dis: !l.length }) + (ed && T !== 'rekap' ? G.btn(T === 'lain' ? 'Catat di luar reservasi' : 'Tambah baris', 'layanan.form') : '')) + '</div>' +
-      G.navBln(S.bln, 'layanan.bln', T === 'rsv' ? '' : l.length ? l.length + ' baris tagihan' : 'belum ada tagihan') + (T === 'rsv' ? R.riwayat(S.bln) : ({ rekap: hRekap, konsumsi: hKonsumsi, lain: hLain })[T](l)) + D.html();
+    return { ket: T === 'rsv' ? '' : l.length ? l.length + ' baris tagihan' : 'belum ada tagihan',
+      tab: G.chips([['rsv', 'Reservasi'], ['rekap', 'Rekap tagihan'], ['konsumsi', 'Konsumsi rapat'], ['lain', 'Biaya lain']], T, 'layanan.tab') + '<span class="spacer"></span>' + (T === 'rsv' ? R.tombol(S.bln) : (T === 'lain' ? '' : G.btn(T === 'konsumsi' ? 'PDF rekap konsumsi' : 'PDF rekap tagihan', 'layanan.pdf', { dis: !l.length })) + G.btn('Export Excel', 'layanan.excel', { dis: !l.length }) + (ed && T !== 'rekap' ? G.btn(T === 'lain' ? 'Catat di luar reservasi' : 'Tambah baris', 'layanan.form') : '')),
+      isi: (T === 'rsv' ? R.riwayat(S.bln) : ({ rekap: hRekap, konsumsi: hKonsumsi, lain: hLain })[T](l)) + D.html() };
   }
   function hRekap(l) {
     var r = rekap(l), c = cek(l), kid = atur().k, ed = G.canEdit(), ks = l.filter(function (x) { return x.kat === 'konsumsi'; }), fs = G.uniq(ks.map(function (x) { return x.fungsi || 'Tanpa fungsi'; })).map(function (f) { var a = ks.filter(function (x) { return (x.fungsi || 'Tanpa fungsi') === f; }); return [f, jml(a), a.length]; }).sort(function (a, b) { return b[1] - a[1]; }), mx = fs.length ? fs[0][1] : 0;
@@ -136,7 +137,6 @@
   function info() { var k = G.mod.kontrak.satu(atur().k) || {}; return [['Pekerjaan', k.judul || 'Pelayanan General Service'], ['Perusahaan', k.vendor || '-'], ['Nomor kontrak', k.no || '-'], ['Periode', G.monthName(S.bln)]]; }
   function perF(l) { var ks = l.filter(function (x) { return x.kat === 'konsumsi'; }); return G.uniq(ks.map(function (x) { return x.fungsi || '-'; })).sort().map(function (f) { return [f, ks.filter(function (x) { return (x.fungsi || '-') === f; })]; }); }
 
-  G.routes['layanan-riwayat'] = { t: 'Riwayat Layanan', s: 'Riwayat reservasi dan rekap tagihan bulanan', need: ['master'], view: view };
   G.mod.layanan = {
     tab: function (el) { if (D.tahan()) return; S.tab = el.getAttribute('data-v'); S.cek = ''; G.render(); }, bln: function (el) { if (D.tahan()) return; S.bln = el.getAttribute('data-v'); S.cek = ''; G.render(); }, buka: function (el) { S.tab = el.getAttribute('data-id') === 'konsumsi' ? 'konsumsi' : 'lain'; S.cek = ''; G.render(); },
     cek: function (el) { S.cek = el.getAttribute('data-v'); S.f = S.q = ''; S.tab = S.cek === 'harga' && !isi().some(function (x) { return x.kat === 'konsumsi' && !(x.h > 0); }) ? 'lain' : 'konsumsi'; root.scrollTo(0, 0); G.render(); },

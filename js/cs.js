@@ -63,17 +63,17 @@
         kolom: [{ k: 'i', t: 'Barang', w: 6, wajib: true, o: opsi }, { k: 'q', t: 'Jumlah', w: 2, num: true }, { k: 's', t: 'Satuan', w: 2 }, { k: 'h', t: 'Harga satuan', w: 2, num: true }],
         pdf: function (r, d) { return G.pdfAlat(Object.assign(d, { untuk: 'Permintaan alat kebersihan' + (r.lok ? ' untuk ' + r.lok : ''), form: atur().form || {}, ket: r.ket, baris: r.b.map(function (x, i) { return [i + 1, x.n, G.nf(R.isi(r, x)), x.s || '', '']; }) })); } }
     ],
-    lokasi: function () { return area().filter(function (a) { return a.aktif !== false; }).map(function (a) { return { id: a.id, n: a.n, a: a.g, g: '', s: '', v: 0 }; }); }
+    lokasi: function () { return area().filter(function (a) { return a.aktif !== false; }).map(function (a) { return { id: a.id, n: a.n, a: a.g, g: '', s: '', v: 0 }; }); }, riwayat: bagian
   });
+  G.rsv.bulan(S);
 
   // ---------- Riwayat dan rekap ----------
-  async function view(v) {
-    S.bln = S.bln || G.today().slice(0, 7);
+  async function bagian() {
     await Promise.all(['cs-area', 'cs-alat', 'cs-barang', nama(S.bln)].map(function (n) { return DB.get(n); }).concat([G.mod.kontrak.muat(), R.muat(S.bln)]));
     var ed = G.canEdit(), ada = isiB().length || alat().length, T = S.tab, kosong = !area().length && (T === 'rekap' || T === 'nilai');
-    v.innerHTML = '<div class="toolbar filt">' + G.chips([['rsv', 'Reservasi'], ['rekap', 'Rekap bulanan'], ['nilai', 'Nilai per area'], ['alat', 'Alat dan bahan']], T, 'cs.tab') + '<span class="spacer"></span>' + (T === 'rsv' ? R.tombol(S.bln) : T === 'alat' ? (ed ? G.btn('Catat di luar reservasi', 'cs.alatForm') : '') : G.btn('PDF laporan', 'cs.pdf', { dis: !ada }) + G.btn('Export Excel', 'cs.excel', { dis: !ada }) + (ed ? unggah() : '')) + '</div>' +
-      G.navBln(S.bln, 'cs.bln', T === 'rsv' ? '' : lap() ? 'memakai laporan bulanan vendor' : isiB().length ? '' : 'nilai area belum diisi') +
-      (T === 'rsv' ? R.riwayat(S.bln) : kosong ? '<div class="card card-pad">' + G.empty('Belum ada daftar area', ed ? 'Upload Excel laporan bulanan dari vendor. Area, nilai per minggu, dan daftar harga dibaca otomatis.' : 'Data akan muncul setelah diisi.') + '</div>' : ({ rekap: hRekap, nilai: hNilai, alat: hAlat })[T]()) + D.html();
+    return { ket: T === 'rsv' ? '' : lap() ? 'memakai laporan bulanan vendor' : isiB().length ? '' : 'nilai area belum diisi',
+      tab: G.chips([['rsv', 'Reservasi'], ['rekap', 'Rekap bulanan'], ['nilai', 'Nilai per area'], ['alat', 'Alat dan bahan']], T, 'cs.tab') + '<span class="spacer"></span>' + (T === 'rsv' ? R.tombol(S.bln) : T === 'alat' ? (ed ? G.btn('Catat di luar reservasi', 'cs.alatForm') : '') : G.btn('PDF laporan', 'cs.pdf', { dis: !ada }) + G.btn('Export Excel', 'cs.excel', { dis: !ada }) + (ed ? unggah() : '')),
+      isi: (T === 'rsv' ? R.riwayat(S.bln) : kosong ? '<div class="card card-pad">' + G.empty('Belum ada daftar area', ed ? 'Upload Excel laporan bulanan dari vendor. Area, nilai per minggu, dan daftar harga dibaca otomatis.' : 'Data akan muncul setelah diisi.') + '</div>' : ({ rekap: hRekap, nilai: hNilai, alat: hAlat })[T]()) + D.html() };
   }
   function unggah(c) { return '<label class="btn ' + (c || '') + '" tabindex="0">Upload Excel bulanan<input type="file" data-chg="cs.impor" accept=".xlsx" hidden></label>'; }
 
@@ -135,7 +135,6 @@
   }
   function info() { var k = G.mod.kontrak.satu(atur().k) || {}; return [['Pekerjaan', k.judul || 'Cleaning Service'], ['Lokasi', 'Rantau Field'], ['Perusahaan', k.vendor || '-'], ['Nomor kontrak', k.no || '-'], ['Periode', G.monthName(S.bln)]]; }
 
-  G.routes['cs-riwayat'] = { t: 'Riwayat Cleaning Service', s: 'Riwayat reservasi, nilai kebersihan, dan rekap bulanan', need: ['master'], view: view };
   G.mod.cs = {
     tab: function (el) { if (D.tahan()) return; S.tab = el.getAttribute('data-v'); G.render(); }, bln: function (el) { if (D.tahan()) return; S.bln = el.getAttribute('data-v'); G.render(); }, grup: function (el) { S.g = el.getAttribute('data-v'); S.q = ''; G.render(); }, cari: function (el) { S.q = el.value; G.renderKeep(el); },
     isi: function (el) { var id = el.getAttribute('data-id'), i = +el.getAttribute('data-m'), n = baca1(el.value); el.classList.toggle('salah', isNaN(n)); if (isNaN(n)) return G.toast('Isi nilai 0 sampai 100', true); simpanIsi(id, i, n); el.value = pc(n); el.classList.toggle('ubah', D.o[id + '|' + i] != null); segar(id); $('#cs_tot').innerHTML = ketG(); },

@@ -187,6 +187,7 @@
     drafs.push(d); return d;
   };
   G.adaDraf = function () { return drafs.some(function (d) { return d.n() > 0; }); };
+  G.tahan = function () { return drafs.some(function (d) { return d.tahan(); }); };
 
   // ---------- Hak akses ----------
   G.canEdit = function () { return !!G.S.user && Vault.canSave(G.S.user.role); };
