@@ -1,11 +1,12 @@
 /*
- * Layanan Service: tagihan bulanan pelayanan General Service (konsumsi, pantry, event, LPG, dan lainnya).
- *  - layanan-YYYY : satu baris per item tagihan. bln = periode tagihan, rsv dan rb = asal reservasi dan urutan paket Blanko-nya
- * Management fee, GL, WBS, dan volume kontrak ada di master.layanan (terenkripsi). Data reservasi hanya dibaca, tidak diubah.
+ * Layanan Service: reservasi pelayanan (pantry, event, LPG, dan lainnya) dan tagihan bulanannya.
+ * Reservasi yang selesai (js/reservasi.js) langsung menjadi baris tagihan bulan itu.
+ *  - layanan-YYYY : konsumsi rapat dan biaya di luar reservasi. bln = periode tagihan, rsv dan rb = asal Reservasi Tatap Muka dan urutan paket Blanko-nya
+ * Management fee, GL, WBS, volume kontrak, dan daftar barang (brg) ada di master.layanan (terenkripsi).
  */
 (function (root) {
   'use strict';
-  var G = root.GS, esc = G.esc, D = G.draf('layanan'), S = { tab: 'rekap', bln: '', f: '', q: '', cek: '' };
+  var G = root.GS, esc = G.esc, D = G.draf('layanan'), S = { tab: 'rsv', bln: '', f: '', q: '', cek: '' };
   var KT = [['konsumsi', 'Konsumsi rapat dan kegiatan'], ['pantry', 'Kebutuhan pantry'], ['event', 'Penyelenggaraan event'], ['lengkap', 'Perlengkapan'], ['gas', 'LPG rumah dinas'], ['mess', 'Mess Medan'], ['pos', 'Pos dan kurir'], ['mob', 'Mobilisasi']];
 
   function atur() { return (DB.peek('master') || {}).layanan || {}; }
@@ -14,7 +15,11 @@
   function berkas(m) { return 'layanan-' + m.slice(0, 4); }
   function semua() { return DB.peek(berkas(S.bln)) || []; }
   function xb(id) { return semua().filter(function (x) { return x.id === id; })[0]; }
-  function isi() { return semua().filter(function (x) { return !x.batal && x.bln === S.bln; }).map(function (x) { var q = D.o[x.id + '|q'], h = D.o[x.id + '|h']; return q == null && h == null ? x : Object.assign({}, x, q == null ? {} : { q: q }, h == null ? {} : { h: h }); }).sort(function (a, b) { return a.tgl.localeCompare(b.tgl) || String(a.id).localeCompare(String(b.id)); }); }
+  function isi() { return semua().filter(function (x) { return !x.batal && x.bln === S.bln; }).map(function (x) { var q = D.o[x.id + '|q'], h = D.o[x.id + '|h']; return q == null && h == null ? x : Object.assign({}, x, q == null ? {} : { q: q }, h == null ? {} : { h: h }); }).concat(dariR(S.bln)).sort(function (a, b) { return a.tgl.localeCompare(b.tgl) || String(a.id).localeCompare(String(b.id)); }); }
+  // Reservasi yang selesai di bulan m, satu baris tagihan per barang
+  function dariR(m) {
+    return R.selesai(m).reduce(function (a, r) { return a.concat(r.b.map(function (x, i) { return { id: r.id + '-' + i, res: r.id, bln: m, kat: r.jns === 'bunga' ? 'pos' : r.jns, tgl: r.tgl, tgl2: r.tgl2, urai: x.n, keg: G.uniq([r.keg, r.lok, x.lk]).join(', '), fungsi: r.fungsi, q: R.isi(r, x), s: x.s || '', h: x.h || 0, ket: 'Reservasi No. ' + r.no + (x.no ? ', resi ' + x.no : '') }; }).filter(function (x) { return x.q; })); }, []);
+  }
   function nl(x) { return Math.round((x.q || 0) * (x.h || 0)); }
   function jml(l) { return l.reduce(function (s, x) { return s + nl(x); }, 0); }
   function paket(x) { return (G.mod.rapat.KAT.filter(function (k) { return String(x.urai).indexOf(k[0]) === 0; })[0] || [''])[0]; }
@@ -44,13 +49,42 @@
   }
   function ganti(id, o) { var c = {}; c[berkas(S.bln)] = function (l) { return l.map(function (x) { return x.id === id ? G.cap(Object.assign({}, x, o)) : x; }); }; return c; }
 
-  // ---------- Halaman ----------
+  // ---------- Reservasi ----------
+  var SAT = ['Pcs', 'Unit', 'Dus', 'Kg', 'Galon', 'Tabung', 'Paket', 'Set', 'Buah', 'Meter', 'Bulan'];
+  // Satu jenis reservasi: barang dari daftar di pengaturan, ditambah saran umum. Harga boleh dikosongkan dan diisi saat selesai
+  function jenis(o, judul, saran, depan) {
+    function brg() { return (atur().brg || []).filter(function (x) { return x.k === o.k; }); }
+    return Object.assign({ harga: true, tambah: 'Tambah barang', pdf: function (r, d) { return R.perintah(r, d); }, kenal: function (n) { return brg().filter(function (x) { return x.n === n; })[0]; },
+      kolom: (depan || []).concat([{ k: 'n', t: judul, w: 6, wajib: true, saran: function () { return brg().map(function (x) { return x.n; }).concat(saran); } }, { k: 'q', t: 'Jumlah', w: 2, num: true }, { k: 's', t: 'Satuan', w: 2, saran: SAT }, { k: 'h', t: 'Harga satuan', w: 2, num: true }]) }, o);
+  }
+  // Pantry memakai Formulir Permintaan Konsumsi, sama seperti permintaan bulanan yang dilampirkan di tagihan
+  function pdfPantry(r, d) {
+    var m = DB.peek('master') || {}, s = m.rapat || {}, g = {}, x = glw('pantry'), p = s.proses || {}; (m.menu || []).forEach(function (y) { g[y.n.toLowerCase()] = y.g; });
+    return G.pdf('konsumsi', { no: r.no, nomorKons: r.nomor, tgl: r.tgl, tgl2: r.tgl2, tglMinta: r.dibuat || r.tgl, dari: d.jabMinta, gl: x[0], wbs: x[1], cc: s.cc, fungsi: r.fungsi, judul: 'Kebutuhan ' + (r.lok || 'pantry'), catatan: r.ket, pemohon: r.user, jabatan: d.jabMinta, penyetuju: r.user === p.nama && s.proses2 ? s.proses2 : p,
+      riil: r.b.map(function (y) { var n = y.n.toLowerCase(); return { g: g[n] || (/aqua|pristine|cleo|mineral|galon|botol|teh|jus|susu|sirup/.test(n) ? 'Minum' : /kopi|gula|kue|snack|roti|buah/.test(n) ? 'Makan' : 'Perlengkapan'), n: y.n, q: R.isi(r, y), s: y.s || '' }; }) });
+  }
+  var R = G.rsv.daftar({
+    id: 'layanan', nama: 'Layanan Service', ket: 'Reservasi pantry, event, LPG, perlengkapan, dan pelayanan lain', data: ['rdp'], area: [], atur: atur, spkWas: true, tautan: [['#/rapat', 'Konsumsi rapat']],
+    jenis: [
+      jenis({ k: 'pantry', t: 'Kebutuhan pantry', barisT: 'Barang yang diminta', gs: true, lok: 'Pantry', lokPh: 'Mis. pantry kantor', saranLok: ['Pantry kantor', 'Pantry mess'], pdf: pdfPantry }, 'Barang', ['Air mineral botol', 'Air mineral galon', 'Biji kopi', 'Teh celup', 'Gula', 'Tisu']),
+      jenis({ k: 'event', t: 'Event', barisT: 'Kebutuhan acara', tambah: 'Tambah kebutuhan', keg: 'Nama kegiatan', kegPh: 'Mis. Pelatihan keselamatan kerja', kegWajib: true, lok: 'Tempat', lokPh: 'Mis. gedung pertemuan', jam: true }, 'Kebutuhan', ['AC portable', 'Dekorasi', 'Meja bulat', 'Meja panjang', 'Kursi', 'Sarung kursi', 'Kain meja', 'Tenda', 'Panggung', 'Sound system', 'Spanduk']),
+      jenis({ k: 'gas', t: 'LPG rumah dinas', barisT: 'LPG yang dikirim', tambah: 'Tambah lokasi', gs: true, baru: { lk: 'Gudang GS/SCM', n: 'Refill LPG 12 Kg', s: 'Tabung' } }, 'Material', ['Refill LPG 12 Kg', 'Tabung LPG 12 Kg', 'Regulator dan selang'], [{ k: 'lk', t: 'Dikirim ke', w: 6, wajib: true, saran: function () { return ['Gudang GS/SCM'].concat((DB.peek('rdp') || []).map(function (x) { return x.alamat; })); } }]),
+      jenis({ k: 'lengkap', t: 'Perlengkapan', barisT: 'Barang yang diminta', keg: 'Untuk kegiatan', kegPh: 'Mis. perlengkapan ruang rapat', lok: 'Dikirim ke', lokPh: 'Mis. kantor besar' }, 'Barang', ['Buku catatan', 'Pulpen', 'Karpet', 'Kertas A4', 'Map', 'Baterai']),
+      jenis({ k: 'pos', t: 'Kirim surat', barisT: 'Surat atau paket yang dikirim', tambah: 'Tambah kiriman', resi: true, baru: { q: 1, s: 'Kiriman' }, txt: function (x, q) { return x.n + ' ke ' + x.lk + (x.uk ? ', ' + x.uk : '') + (q > 1 ? ', ' + G.nf(q) + ' ' + x.s : ''); } }, 'Isi kiriman', ['Dokumen', 'Paket'], [{ k: 'lk', t: 'Tujuan', w: 4, wajib: true, saran: [] }, { k: 'uk', t: 'Layanan', w: 2, saran: ['Reguler', 'Kilat', 'Kargo'] }]),
+      jenis({ k: 'bunga', t: 'Karangan bunga', barisT: 'Karangan bunga', keg: 'Acara atau ucapan', kegPh: 'Mis. selamat atas peresmian kantor', kegWajib: true, lok: 'Dikirim ke', lokPh: 'Alamat pengiriman', baru: { n: 'Karangan bunga papan', q: 1, s: 'Buah' } }, 'Jenis', ['Karangan bunga papan', 'Bunga meja', 'Buket bunga']),
+      jenis({ k: 'mess', t: 'Mess Medan', barisT: 'Kebutuhan mess', tambah: 'Tambah kebutuhan', gs: true, baru: { q: 1, s: 'Bulan' } }, 'Kebutuhan', ['PDAM', 'Listrik', 'Internet', 'Kebersihan']),
+      jenis({ k: 'mob', t: 'Mobilisasi', barisT: 'Pekerjaan', tambah: 'Tambah pekerjaan', keg: 'Kegiatan', kegPh: 'Mis. angkut perlengkapan acara', lok: 'Dari dan ke', lokPh: 'Mis. Rantau ke Medan' }, 'Pekerjaan', ['Mobilisasi', 'Sewa kendaraan', 'Angkut barang'])
+    ],
+    lokasi: function () { return []; }
+  });
+
+  // ---------- Riwayat dan rekap ----------
   async function view(v) {
-    if (!S.bln) { var a = (await DB.names('layanan-')).pop(), d = a ? await DB.get(a) : []; S.bln = d.filter(function (x) { return !x.batal; }).map(function (x) { return x.bln; }).sort().pop() || G.blnTambah(G.today().slice(0, 7), -1); }
-    await Promise.all([DB.get(berkas(S.bln)), DB.get('rapat-' + S.bln.slice(0, 4)), G.mod.kontrak.muat()]);
-    var l = isi(), ed = G.canEdit();
-    v.innerHTML = '<div class="toolbar filt">' + G.chips([['rekap', 'Rekap tagihan'], ['konsumsi', 'Konsumsi'], ['lain', 'Biaya lain']], S.tab, 'layanan.tab') + '<span class="spacer"></span>' + (S.tab === 'lain' ? '' : G.btn(S.tab === 'konsumsi' ? 'PDF rekap konsumsi' : 'PDF rekap tagihan', 'layanan.pdf', { dis: !l.length })) + G.btn('Export Excel', 'layanan.excel', { dis: !l.length }) + (ed && S.tab !== 'rekap' ? G.btn(S.tab === 'lain' ? 'Catat biaya' : 'Tambah baris', 'layanan.form', { cls: 'primary' }) : '') + '</div>' +
-      G.navBln(S.bln, 'layanan.bln', l.length ? l.length + ' baris tagihan' : 'belum ada data') + ({ rekap: hRekap, konsumsi: hKonsumsi, lain: hLain })[S.tab](l) + D.html();
+    S.bln = S.bln || G.today().slice(0, 7);
+    await Promise.all([DB.get(berkas(S.bln)), DB.get('rapat-' + S.bln.slice(0, 4)), G.mod.kontrak.muat(), R.muat(S.bln)]);
+    var l = isi(), ed = G.canEdit(), T = S.tab;
+    v.innerHTML = '<div class="toolbar filt">' + G.chips([['rsv', 'Reservasi'], ['rekap', 'Rekap tagihan'], ['konsumsi', 'Konsumsi rapat'], ['lain', 'Biaya lain']], T, 'layanan.tab') + '<span class="spacer"></span>' + (T === 'rsv' ? R.tombol(S.bln) : (T === 'lain' ? '' : G.btn(T === 'konsumsi' ? 'PDF rekap konsumsi' : 'PDF rekap tagihan', 'layanan.pdf', { dis: !l.length })) + G.btn('Export Excel', 'layanan.excel', { dis: !l.length }) + (ed && T !== 'rekap' ? G.btn(T === 'lain' ? 'Catat di luar reservasi' : 'Tambah baris', 'layanan.form') : '')) + '</div>' +
+      G.navBln(S.bln, 'layanan.bln', T === 'rsv' ? '' : l.length ? l.length + ' baris tagihan' : 'belum ada tagihan') + (T === 'rsv' ? R.riwayat(S.bln) : ({ rekap: hRekap, konsumsi: hKonsumsi, lain: hLain })[T](l)) + D.html();
   }
   function hRekap(l) {
     var r = rekap(l), c = cek(l), kid = atur().k, ed = G.canEdit(), ks = l.filter(function (x) { return x.kat === 'konsumsi'; }), fs = G.uniq(ks.map(function (x) { return x.fungsi || 'Tanpa fungsi'; })).map(function (f) { var a = ks.filter(function (x) { return (x.fungsi || 'Tanpa fungsi') === f; }); return [f, jml(a), a.length]; }).sort(function (a, b) { return b[1] - a[1]; }), mx = fs.length ? fs[0][1] : 0;
@@ -60,7 +94,7 @@
       G.table(['Komponen', 'GL account', 'WBS', '#Baris', '#Nilai'], KT.filter(function (k) { return r.k[k[0]].n; }).map(function (k) { return { act: 'layanan.buka', id: k[0], cls: 'clickable', c: ['<b>' + esc(k[1]) + '</b>', esc(glw(k[0])[0]) || '-', esc(glw(k[0])[1]) || '-', r.k[k[0]].n, G.rp(r.k[k[0]].v)] }; }).concat([{ c: ['<b>Management fee ' + G.nf(fee()) + '%</b>', esc(glw('fee')[0]) || '-', esc(glw('fee')[1]) || '-', '', G.rp(r.fee)] }]), '', [['<b>Jumlah tanpa PPN</b>', '', '', '', '<b>' + G.rp(r.tot) + '</b>']]) +
       '<div class="dua kartu"><div class="card card-pad"><h4 class="section-title">Pembebanan per GL dan WBS</h4><ul class="lst">' + Object.keys(r.gl).map(function (k) { var g = r.gl[k]; return '<li><span>' + (esc(g.g.filter(Boolean).join(' / ')) || 'GL dan WBS belum diisi') + '<div class="small muted">' + esc(g.k.join(', ')) + '</div></span><b>' + G.rp(g.v) + '</b></li>'; }).join('') + '</ul></div>' +
       '<div class="card card-pad"><h4 class="section-title">Konsumsi per fungsi</h4>' + (fs.length ? '<ul class="lst bar">' + fs.map(function (f) { return '<li><span>' + esc(f[0]) + G.meter(f[1] / mx, '', f[0] + ' ' + G.rp(f[1])) + '</span><b>' + G.rp(f[1]) + '</b></li>'; }).join('') + '</ul>' : '<p class="muted" style="margin:0">Belum ada konsumsi.</p>') + '</div></div>' :
-      '<div class="card card-pad">' + G.empty('Belum ada rincian ' + G.monthName(S.bln), ed ? 'Mulai dari tab Konsumsi untuk mengambil data dari Reservasi Tatap Muka, lalu lengkapi biaya lain.' : '') + '</div>' + G.mod.kontrak.tautan(kid, S.bln, 0)) +
+      '<div class="card card-pad">' + G.empty('Belum ada tagihan ' + G.monthName(S.bln), 'Rekap terisi dari reservasi yang selesai.' + (ed ? ' Konsumsi rapat diambil dari Reservasi Tatap Muka di tab Konsumsi rapat.' : '')) + '</div>' + G.mod.kontrak.tautan(kid, S.bln, 0)) +
       (ed ? '<div class="toolbar formfoot">' + G.btn('GL, WBS, management fee, dan volume kontrak', 'layanan.aturForm') + '</div>' : '') + G.mod.kontrak.grafik(kid, S.bln);
   }
 
@@ -88,7 +122,7 @@
   // ---------- Biaya lain ----------
   function hLain(l) {
     var ed = G.canEdit(), a = l.filter(function (x) { return x.kat !== 'konsumsi'; }), rows = [], bt = semua().filter(function (x) { return x.batal && x.bln === S.bln; });
-    KT.slice(1).forEach(function (k) { var b = a.filter(function (x) { return x.kat === k[0]; }); if (!b.length) return; rows.push({ grup: '<b>' + esc(k[1]) + '</b><span>' + G.rp(jml(b)) + '</span>' }); b.forEach(function (x) { rows.push({ c: ['<span class="nowrap">' + tglTxt(x) + '</span>', '<div>' + esc(x.urai) + (x.keg ? '<div class="small muted">' + esc(x.keg) + '</div>' : '') + '</div>', G.nf(x.q) + ' ' + esc(x.s), G.rp(x.h), G.rp(nl(x)), ed ? '<div class="fleet-acts">' + G.btn('Ubah', 'layanan.form', { cls: 'sm', id: x.id }) + '</div>' : ''] }); }); });
+    KT.slice(1).forEach(function (k) { var b = a.filter(function (x) { return x.kat === k[0]; }); if (!b.length) return; rows.push({ grup: '<b>' + esc(k[1]) + '</b><span>' + G.rp(jml(b)) + '</span>' }); b.forEach(function (x) { rows.push({ c: ['<span class="nowrap">' + tglTxt(x) + '</span>', '<div>' + esc(x.urai) + (x.keg || x.res ? '<div class="small muted">' + esc([x.keg, x.res && x.ket].filter(Boolean).join('. ')) + '</div>' : '') + '</div>', G.nf(x.q) + ' ' + esc(x.s), x.h ? G.rp(x.h) : '<span class="kurang">belum diisi</span>', G.rp(nl(x)), ed ? '<div class="fleet-acts">' + (x.res ? G.btn('Ubah hasil', 'rsv.hasil', { cls: 'sm', id: x.res }) : G.btn('Ubah', 'layanan.form', { cls: 'sm', id: x.id })) + '</div>' : ''] }); }); });
     return G.table(['Tanggal', 'Uraian', '#Jumlah', '#Harga satuan', '#Nilai', ''], rows, 'Belum ada biaya lain di bulan ini', a.length ? [['<b>Jumlah</b>', '', '', '', '<b>' + G.rp(jml(a)) + '</b>', '']] : null) +
       (bt.length ? '<details class="card set-sec"><summary><span class="set-t">Dibatalkan (' + bt.length + ')</span><span class="set-chev" aria-hidden="true"></span></summary><div class="set-body"><ul class="lst">' + bt.map(function (x) { return '<li><span>' + esc(G.fmtShort(x.tgl) + ', ' + x.urai) + '<div class="small muted">' + esc(x.keg || '') + '</div></span><span><b>' + G.rp(nl(x)) + '</b> ' + (ed ? G.btn('Pulihkan', 'layanan.batal', { cls: 'sm', id: x.id }) : '') + '</span></li>'; }).join('') + '</ul></div></details>' : '');
   }
@@ -102,7 +136,7 @@
   function info() { var k = G.mod.kontrak.satu(atur().k) || {}; return [['Pekerjaan', k.judul || 'Pelayanan General Service'], ['Perusahaan', k.vendor || '-'], ['Nomor kontrak', k.no || '-'], ['Periode', G.monthName(S.bln)]]; }
   function perF(l) { var ks = l.filter(function (x) { return x.kat === 'konsumsi'; }); return G.uniq(ks.map(function (x) { return x.fungsi || '-'; })).sort().map(function (f) { return [f, ks.filter(function (x) { return (x.fungsi || '-') === f; })]; }); }
 
-  G.routes.layanan = { t: 'Layanan Service', s: 'Tagihan bulanan konsumsi, pantry, event, LPG, dan pelayanan lain', need: ['master'], view: view };
+  G.routes['layanan-riwayat'] = { t: 'Riwayat Layanan', s: 'Riwayat reservasi dan rekap tagihan bulanan', need: ['master'], view: view };
   G.mod.layanan = {
     tab: function (el) { if (D.tahan()) return; S.tab = el.getAttribute('data-v'); S.cek = ''; G.render(); }, bln: function (el) { if (D.tahan()) return; S.bln = el.getAttribute('data-v'); S.cek = ''; G.render(); }, buka: function (el) { S.tab = el.getAttribute('data-id') === 'konsumsi' ? 'konsumsi' : 'lain'; S.cek = ''; G.render(); },
     cek: function (el) { S.cek = el.getAttribute('data-v'); S.f = S.q = ''; S.tab = S.cek === 'harga' && !isi().some(function (x) { return x.kat === 'konsumsi' && !(x.h > 0); }) ? 'lain' : 'konsumsi'; root.scrollTo(0, 0); G.render(); },

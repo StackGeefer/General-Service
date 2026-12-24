@@ -172,7 +172,7 @@
   var lastSync = Date.now();
   document.addEventListener('visibilitychange', function () {
     if (document.hidden || !S.user || DB.mode() !== 'github' || Date.now() - lastSync < 60000) return;
-    lastSync = Date.now(); DB.sync().then(function () { if (!/^(krp|rapat|pengaturan)$/.test(G.route()) && !G.adaDraf() && !$('#drawer').classList.contains('open')) G.render(); }).catch(function (e) { console.warn(e); });
+    lastSync = Date.now(); DB.sync().then(function () { if (!/^(krp|rapat|babat|cs|layanan|pengaturan)$/.test(G.route()) && !G.adaDraf() && !$('#drawer').classList.contains('open')) G.render(); }).catch(function (e) { console.warn(e); });
   });
 
   G.start = async function () {
