@@ -1,6 +1,6 @@
 # General Service Rantau Field
 
-Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah dinas, tagihan pelayanan bulanan, serta monitoring kontrak dan realisasi RK. Tampilan dan cara kerjanya mengikuti website Material Warehouse & Heavy Transport.
+Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah dinas, reservasi Layanan Service, Cleaning Service, dan Babat, serta monitoring kontrak dan realisasi RK. Tampilan dan cara kerjanya mengikuti website Material Warehouse & Heavy Transport.
 
 ## Menu
 
@@ -10,18 +10,28 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | Riwayat KRP, Data Kendaraan | Rekap bulanan ke Excel, kondisi unit, mobil pengganti, driver |
 | Reservasi Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko sesuai harga maksimal kontrak, dua PDF, pengingat ketentuan SE |
 | Daftar RDP | Data rumah, unit AC per rumah atau kantor, request perbaikan AC dan listrik |
-| Layanan Service | Tagihan bulanan konsumsi, pantry, event, LPG, dan lainnya. Konsumsi diambil dari Reservasi Tatap Muka lalu dicocokkan dengan Blanko |
-| Cleaning Service | Nilai kebersihan tiap area per minggu, tagihan bulanan, peralatan dan bahan |
-| Babat | Volume pembabatan dan sampah tiap lokasi per minggu, penebangan pohon, tagihan bulanan |
+| Layanan Service | Reservasi pantry, event, LPG rumah dinas, perlengkapan, kirim surat, karangan bunga, mess, dan mobilisasi |
+| Riwayat Layanan | Riwayat reservasi, rekap tagihan bulanan, dan konsumsi rapat dari Reservasi Tatap Muka yang dicocokkan dengan Blanko |
+| Cleaning Service | Reservasi pekerjaan kebersihan per area serta permintaan alat dan bahan |
+| Riwayat Cleaning | Riwayat reservasi, nilai kebersihan tiap area per minggu, rekap bulanan |
+| Babat | Reservasi babat rumput, angkut sampah, dan tebang pohon. Lokasi dipilih dari daftar dan volumenya terisi otomatis |
+| Riwayat Babat | Riwayat reservasi, volume tiap lokasi per minggu, penebangan pohon, rekap bulanan |
 | Monitoring Kontrak | Nilai, masa, realisasi per bulan, status PR, RO, SA, dan perkiraan kapan nilai kontrak habis |
 | Realisasi RK | RKAP dan realisasi per program tiap tahun, proyeksi setahun, dan rencana tahun depan |
 | Data Pekerja | Sumber pilihan Fungsi dan Nama di semua form |
 | TKO & Referensi | Dokumen PDF |
 
+## Reservasi pekerjaan
+
+- Ketiga menu memakai satu mesin, `js/reservasi.js`. Tiap menu hanya mendaftarkan jenis pekerjaan dan isiannya.
+- Alurnya: isi form, **Copy** untuk dikirim ke pelaksana, cetak PDF, lalu tekan **Selesai** dan isi volume atau jumlah yang benar-benar dikerjakan. Yang belum dikerjakan bisa langsung disiapkan untuk tanggal baru.
+- PDF yang tersedia: Surat Perintah Pelaksanaan Pekerjaan, formulir permintaan alat, formulir permintaan konsumsi untuk pantry, SPK bulanan beserta rincian pekerjaannya, dan laporan bulanan.
+- Reservasi yang selesai otomatis masuk rekap bulan itu, menurut tanggal selesainya.
+
 ## Tagihan bulanan
 
 - Realisasi cukup dicatat sekali di Monitoring Kontrak. Kumulatif, sisa, serapan, dan Realisasi RK dihitung dari catatan itu.
-- Babat dan Cleaning Service bisa diisi dengan **Upload Excel bulanan** dari vendor. File dibaca di browser dan tidak ikut disimpan. Untuk Babat dibaca sheet REALISASI, AREA, penebangan, dan REALISASI GABUNGAN. Untuk Cleaning Service dibaca sheet lap bulanan, peralatan, consumable, dan rekapitulasi.
+- Rekap Babat dan Cleaning Service bisa dicocokkan dengan **Upload Excel bulanan** dari vendor. Bulan yang diupload memakai angka laporan, dan reservasi menjadi pembanding. File dibaca di browser dan tidak ikut disimpan. Untuk Babat dibaca sheet REALISASI, AREA, penebangan, dan REALISASI GABUNGAN. Untuk Cleaning Service dibaca sheet lap bulanan, peralatan, consumable, dan rekapitulasi.
 - Upload ulang bulan yang sama menggantikan isian bulan itu, setelah ada konfirmasi.
 - Total Layanan Service, Cleaning Service, dan Babat dicocokkan dengan Monitoring Kontrak di halaman rekapnya.
 
@@ -44,4 +54,4 @@ Sebelum token dipasang, data hanya tersimpan di browser yang dipakai.
 
 ## Kode
 
-HTML, CSS, dan JavaScript biasa tanpa proses build. `js/db.js` mengatur baca dan simpan, `js/vault.js` enkripsi dan akun, `js/krp.js`, `js/rapat.js`, `js/rdp.js`, `js/layanan.js`, `js/cs.js`, `js/babat.js`, `js/kontrak.js`, `js/data.js` tiap menu, `js/xlsx.js` pembaca Excel, `js/cetak.js` PDF dan Excel. Setelah mengubah CSS atau JS, naikkan angka `?v=` di `index.html`.
+HTML, CSS, dan JavaScript biasa tanpa proses build. `js/db.js` mengatur baca dan simpan, `js/vault.js` enkripsi dan akun, `js/krp.js`, `js/rapat.js`, `js/rdp.js`, `js/reservasi.js`, `js/layanan.js`, `js/cs.js`, `js/babat.js`, `js/kontrak.js`, `js/data.js` tiap menu, `js/xlsx.js` pembaca Excel, `js/cetak.js` PDF dan Excel. Setelah mengubah CSS atau JS, naikkan angka `?v=` di `index.html`.

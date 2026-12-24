@@ -76,6 +76,40 @@ tr.redup td { opacity: .55; }
 .kurang, .ringkas .lebih, .ringkas .lebih b { color: var(--warn); }
 .ringkas { margin: 4px 0 12px; font-size: 13.5px; }
 
+/* Reservasi pekerjaan: jenis, baris rincian, dan pilihan lokasi */
+.jenis { margin-bottom: 16px; }
+.chip-toggle.lain { display: inline-flex; align-items: center; border-style: dashed; color: var(--brand); text-decoration: none; }
+.baris { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) 32px; gap: 8px; align-items: center; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line-2); }
+.baris .icon-btn { grid-column: 7; font-size: 20px; line-height: 1; padding: 5px; }
+#rBaris { margin-top: 6px; }
+.pilihan { display: flex; flex-direction: column; gap: 10px; }
+.pilihan > .fleet-fld { gap: 0; }
+.pilihan .combo .select { flex: 0 1 220px; width: auto; }
+.plist { max-height: 292px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 12px; }
+.pl { display: flex; align-items: center; gap: 10px; padding: 8px 12px; min-height: 42px; font-size: 13.5px; cursor: pointer; border-bottom: 1px solid var(--line-2); }
+.pl:last-child { border-bottom: 0; }
+.pl:hover { background: var(--surface-2); }
+.pl:has(input:checked) { background: var(--brand-soft); }
+.pl input { width: 18px; height: 18px; accent-color: var(--brand); flex: none; }
+.pl span { flex: 1; min-width: 0; }
+.pl small, .dipilih small { display: block; font-size: 12px; }
+.pl b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pk { margin-top: 10px; }
+.dipilih { max-height: 330px; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 12px; }
+.dipilih > div { display: grid; grid-template-columns: minmax(0, 1fr) 104px 20px 32px; gap: 4px 8px; align-items: center; padding: 6px 6px 6px 12px; font-size: 13.5px; border-bottom: 1px solid var(--line-2); }
+.dipilih > div:last-child { border-bottom: 0; }
+.dipilih > div:not(:has(.input)) { grid-template-columns: minmax(0, 1fr) 32px; }
+.dipilih i { font-style: normal; color: var(--muted); font-size: 12.5px; }
+.dipilih .input.num { width: 100%; text-align: right; }
+.fleet-fld + .dipilih { margin-top: 6px; }
+.dipilih .icon-btn { font-size: 20px; line-height: 1; padding: 5px; }
+.dipilih.hasil { max-height: 46vh; }
+.dipilih.hasil > div { grid-template-columns: minmax(0, 1fr) 112px; padding: 8px 12px; }
+.dipilih.hasil.dg > div { grid-template-columns: minmax(0, 1fr) 84px 116px; }
+.dipilih .resi { grid-column: 1 / -1; }
+.note.hitung { color: var(--ink); }
+.krp-it pre.panjang { max-height: 320px; overflow-y: auto; }
+
 /* Rincian di drawer */
 .kv2 { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 7px 14px; margin: 0; }
 .kv2 dt { color: var(--muted); }
@@ -240,10 +274,16 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
   .item-row.bl .sat { display: none; }
   .item-row.mn { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .dua { grid-template-columns: 1fr; }
+  .baris { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+  .baris .icon-btn { grid-column: 6; justify-self: end; }
+  .dipilih.hasil.dg > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .dipilih.hasil.dg > div > span { grid-column: 1 / -1; }
   .kv2 { grid-template-columns: 118px minmax(0, 1fr); }
   .drawer-body, .drawer-head { padding-left: 16px; padding-right: 16px; }
   .filt .select { flex: 1 1 45%; }
   .combo { flex-wrap: wrap; }
+  .pilihan .combo .input, .pilihan .combo .select { flex: 1 1 100%; }
+  .filt .spacer:not(:first-child) { flex: 1 1 100%; }
 }
 @media (max-width: 420px) { .fleet-form { gap: 12px 10px; } .card-pad { padding: 16px 14px; } }
 /* Di HP nama menu tetap tampil di bawah ikon */

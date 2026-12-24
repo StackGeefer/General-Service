@@ -163,7 +163,7 @@
     var l = rs().filter(function (r) { return r.k === kid && r.bln === bln; }), t = jml(l), ln = '<a href="#/kontrak/' + esc(kid) + '">Monitoring Kontrak</a>', ed = G.canEdit() && l.length < 2;
     if (l.length && Math.abs(t - n) < 1) return '<div class="note ok">Nilainya sama dengan ' + ln + ': ' + G.rp(t) + '. ' + esc(st(l[0])[1]) + '.</div>';
     if (l.length) return n ? '<div class="note warn kepala"><span>' + ln + ' mencatat ' + G.rp(t) + ', rekap ini ' + G.rp(n) + '.</span>' + (ed ? G.btn('Samakan dengan rekap', 'kontrak.masuk', { cls: 'sm', id: kid, v: bln + '|' + n }) : '') + '</div>' : '<div class="note">' + ln + ' mencatat ' + G.rp(t) + ' untuk bulan ini. Rinciannya belum ada di halaman ini.</div>';
-    return n ? '<div class="note kepala"><span>Rekap ini belum masuk ' + ln + '.</span>' + (ed ? G.btn('Masukkan ' + G.rp(n), 'kontrak.masuk', { cls: 'sm primary', id: kid, v: bln + '|' + n }) : '') + '</div>' : '';
+    return n && bln < kini() ? '<div class="note kepala"><span>Rekap ini belum masuk ' + ln + '.</span>' + (ed ? G.btn('Masukkan ' + G.rp(n), 'kontrak.masuk', { cls: 'sm primary', id: kid, v: bln + '|' + n }) : '') + '</div>' : '';
   }
 
   function grafik(kid, bln) {
