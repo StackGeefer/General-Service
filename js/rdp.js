@@ -102,7 +102,7 @@
   function pilihAc(lok, cur) { var a = acDi(lok); return G.fld('Unit AC', G.sel('w_ac', [['', a.length ? 'Belum tahu unitnya' : 'Tidak ada AC tercatat di lokasi ini']].concat(a.map(function (c) { return [c.id, acNama(c) + ' · ' + c.kondisi]; })), cur)); }
   function kerjaBy(id) { return kerja().filter(function (k) { return k.id === id; })[0]; }
 
-  G.routes.rdp = { t: 'RDP, AC & Listrik', s: 'Rumah dinas, unit AC, dan request perbaikan', need: ['master'], view: view };
+  G.routes.rdp = { t: 'Daftar RDP', s: 'Rumah dinas, unit AC, dan request perbaikan', need: ['master'], view: view };
   G.mod.rdp = {
     tab: function (el) { D.tab = el.getAttribute('data-v'); G.render(); }, buka: function (el) { drawerRumah(el.getAttribute('data-id')); },
     kead: function (el) { D.x.kead = el.getAttribute('data-v'); D.x.kond = ''; D.lim = 60; G.render(); }, kond: function (el) { D.x.kond = el.getAttribute('data-v'); D.x.kead = ''; D.lim = 60; G.render(); },

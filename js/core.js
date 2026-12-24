@@ -56,11 +56,14 @@
   };
   G.badge = function (t, c) { return '<span class="badge ' + (c || '') + '">' + esc(t) + '</span>'; };
   G.empty = function (t, s) { return '<div class="empty"><h3>' + esc(t) + '</h3><p>' + esc(s || '') + '</p></div>'; };
-  G.table = function (heads, rows, kosong) {
+  // rows: { c: [isi sel] } atau { grup: judul kelompok }. kaki: baris jumlah di bawah tabel, tiap baris = daftar isi sel
+  G.table = function (heads, rows, kosong, kaki) {
+    function sel(c, i) { return '<td' + (/^#/.test(heads[i]) ? ' class="num"' : '') + ' data-l="' + esc(heads[i].replace(/^#/, '')) + '">' + c + '</td>'; }
     return '<div class="table-wrap"><table class="grid fleet-table stack"><thead><tr>' + heads.map(function (h) { return '<th' + (/^#/.test(h) ? ' class="num"' : '') + '>' + esc(h.replace(/^#/, '')) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       (rows.length ? rows.map(function (r) {
-        return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.act ? ' data-act="' + r.act + '" data-id="' + esc(r.id) + '"' : '') + '>' + r.c.map(function (c, i) { return '<td' + (/^#/.test(heads[i]) ? ' class="num"' : '') + ' data-l="' + esc(heads[i].replace(/^#/, '')) + '">' + c + '</td>'; }).join('') + '</tr>';
-      }).join('') : '<tr><td colspan="' + heads.length + '" class="muted kosong">' + esc(kosong || 'Tidak ada data') + '</td></tr>') + '</tbody></table></div>';
+        if (r.grup) return '<tr class="grup"><td colspan="' + heads.length + '"><div>' + r.grup + '</div></td></tr>';
+        return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.act ? ' data-act="' + r.act + '" data-id="' + esc(r.id) + '"' : '') + '>' + r.c.map(sel).join('') + '</tr>';
+      }).join('') : '<tr><td colspan="' + heads.length + '" class="muted kosong">' + esc(kosong || 'Tidak ada data') + '</td></tr>') + '</tbody>' + (kaki ? '<tfoot>' + kaki.map(function (c) { return '<tr>' + c.map(sel).join('') + '</tr>'; }).join('') + '</tfoot>' : '') + '</table></div>';
   };
 
   // ---------- Toast, loading, konfirmasi, drawer ----------
@@ -120,6 +123,70 @@
       document.head.appendChild(s);
     });
   };
+
+  // ---------- Angka, rupiah, dan bulan (YYYY-MM) ----------
+  function fmt(n, d) { return new Intl.NumberFormat('id-ID', { maximumFractionDigits: d }).format(n); }
+  G.rp = function (n) { n = Math.round(n || 0); return (n < 0 ? '-' : '') + 'Rp' + fmt(Math.abs(n), 0); };
+  // Ringkas untuk kartu, grafik, dan matriks: 1,25 M, 345,2 jt, 12 rb
+  G.jt = function (n) { var a = Math.abs(n || 0); return (n < 0 ? '-' : '') + (a >= 1e9 ? fmt(a / 1e9, 2) + ' M' : a >= 1e6 ? fmt(a / 1e6, 1) + ' jt' : a >= 1e3 ? fmt(a / 1e3, 0) + ' rb' : fmt(a, 0)); };
+  G.pct = function (x, d) { return isFinite(x) ? fmt(x * 100, d == null ? 1 : d) + '%' : '-'; };
+  // Angka ketikan orang: 250.000.000, 35,25, 12,5 jt, 1,25 M, 36rb. Kosong = 0, tidak terbaca = NaN
+  G.angka = function (s) {
+    s = String(s == null ? '' : s).toLowerCase().replace(/rp|\s/g, ''); if (!s) return 0;
+    var m = s.match(/^(-?)([\d.,]+)(miliar|milyar|m|juta|jt|ribu|rb|k)?$/); if (!m) return NaN;
+    var t = m[2].indexOf(',') >= 0 ? m[2].replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(m[2]) ? m[2].replace(/\./g, '') : m[2];
+    return (m[1] ? -1 : 1) * t * ({ m: 1e9, j: 1e6, r: 1e3, k: 1e3 }[(m[3] || ' ').charAt(0)] || 1);
+  };
+  G.blnTambah = function (m, n) { var p = m.split('-'), x = +p[0] * 12 + +p[1] - 1 + n; return Math.floor(x / 12) + '-' + p2(x % 12 + 1); };
+  G.blnSelisih = function (a, b) { a = a.split('-'); b = b.split('-'); return (b[0] - a[0]) * 12 + (b[1] - a[1]); };
+  G.blnDaftar = function (a, b) { var r = []; while (a <= b && r.length < 240) { r.push(a); a = G.blnTambah(a, 1); } return r; };
+  G.blnS = function (m) { return BULAN[+m.slice(5, 7) - 1].slice(0, 3); };
+  G.blnOpts = BULAN.map(function (b, i) { return [p2(i + 1), b]; });
+  // ['2026-07','2026-08','2026-11'] -> "Juli sampai Agustus 2026, November 2026"
+  G.blnRentang = function (l) {
+    var a = []; l.forEach(function (m) { var z = a[a.length - 1]; if (z && G.blnTambah(z[1], 1) === m) z[1] = m; else a.push([m, m]); });
+    return a.map(function (z) { var s = z[0].slice(0, 4) === z[1].slice(0, 4); return z[0] === z[1] ? G.monthName(z[0]) : (s ? BULAN[+z[0].slice(5) - 1] : G.monthName(z[0])) + ' sampai ' + G.monthName(z[1]); }).join(', ');
+  };
+  G.navBln = function (cur, act, ket) {
+    function b(n, t, l) { return '<button type="button" class="icon-btn" data-act="' + act + '" data-v="' + G.blnTambah(cur, n) + '" aria-label="' + l + '">' + t + '</button>'; }
+    return '<div class="harih">' + b(-1, '‹', 'Bulan sebelumnya') + '<div class="harit"><b>' + G.monthName(cur) + '</b><span class="muted small">' + esc(ket || '') + '</span></div>' + b(1, '›', 'Bulan berikutnya') + '</div>';
+  };
+
+  // ---------- Grafik kecil ----------
+  G.meter = function (x, cls, lab) { return '<span class="meter ' + (cls || '') + '" role="img" aria-label="' + esc(lab || G.pct(x)) + '"><i style="width:' + Math.min(100, Math.max(0, (x || 0) * 100)).toFixed(1) + '%"></i></span>'; };
+  function langkah(mx) { if (!(mx > 0)) return 1; var e = Math.pow(10, Math.floor(Math.log(mx / 3) / Math.LN10)), k = mx / 3 / e; return (k <= 1 ? 1 : k <= 2 ? 2 : k <= 2.5 ? 2.5 : k <= 5 ? 5 : 10) * e; }
+  // Kolom satu seri. list: [{ l: label sumbu, th: tahun di bawah label, v: nilai, t: 'judul|baris' untuk tooltip, on: disorot }]
+  G.kolom = function (list, judul, f) {
+    f = f || G.jt; var mx = Math.max.apply(null, list.map(function (x) { return x.v; }).concat([0])), st = langkah(mx), top = Math.max(1, Math.ceil(mx / st - 1e-9)) * st, y = [];
+    for (var i = 0; i <= Math.round(top / st); i++) y.push(i * st);
+    function b(v) { return (v / top * 100).toFixed(2) + '%'; }
+    return '<div class="chart' + (list.length > 14 ? ' padat' : '') + '" role="group" aria-label="' + esc(judul) + '"><div class="ch-y" aria-hidden="true">' + y.map(function (v) { return '<span style="bottom:' + b(v) + '">' + f(v) + '</span>'; }).join('') + '</div><div class="ch-p">' + y.map(function (v) { return '<i class="ch-g" style="bottom:' + b(v) + '"></i>'; }).join('') + '<div class="ch-k">' + list.map(function (x) {
+      return '<div class="ch-c' + (x.on ? ' on' : '') + '" tabindex="0" data-tip="' + esc(x.t) + '" aria-label="' + esc(String(x.t).replace(/\|/g, ', ')) + '"><b data-tipdi style="height:' + b(Math.max(0, x.v)) + '"></b><span>' + esc(x.l) + (x.th ? '<small>' + x.th + '</small>' : '') + '</span></div>';
+    }).join('') + '</div></div></div>';
+  };
+  // Tooltip untuk grafik dan matriks: data-tip="judul|baris|baris"
+  function tip(e) {
+    var el = e.target.closest && e.target.closest('[data-tip]'), b = G.$('#tip');
+    if (!el) { if (b) b.classList.remove('on'); return; }
+    if (!b) { b = document.createElement('div'); b.id = 'tip'; b.setAttribute('aria-hidden', 'true'); document.body.appendChild(b); }
+    b.innerHTML = el.getAttribute('data-tip').split('|').filter(Boolean).map(function (s, i) { return i ? '<div>' + esc(s) + '</div>' : '<b>' + esc(s) + '</b>'; }).join(''); b.classList.add('on');
+    var r = (G.$('[data-tipdi]', el) || el).getBoundingClientRect(), w = b.offsetWidth, h = b.offsetHeight, y = r.top - h - 8;
+    b.style.left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), root.innerWidth - w - 8) + 'px'; b.style.top = (y < 8 ? r.bottom + 8 : y) + 'px';
+  }
+  if (root.document) { document.addEventListener('pointerover', tip); document.addEventListener('focusin', tip); document.addEventListener('scroll', function () { var b = G.$('#tip'); if (b) b.classList.remove('on'); }, true); }
+
+  // ---------- Isian langsung di tabel: ditampung dulu, lalu disimpan sekaligus lewat bar di bawah layar ----------
+  var drafs = [];
+  G.draf = function (mod) {
+    var d = { o: {}, n: function () { return Object.keys(d.o).length; } };
+    d.bar = function () { var b = G.$('#bar_' + mod); if (b) { b.classList.toggle('hidden', !d.n()); G.$('b', b).textContent = d.n(); } };
+    d.isi = function (k, v) { d.o[k] = v; d.bar(); }; d.lepas = function (k) { delete d.o[k]; d.bar(); }; d.kosong = function () { d.o = {}; d.bar(); };
+    // Benar bila masih ada isian yang belum disimpan, sekaligus mengingatkan
+    d.tahan = function () { if (d.n()) G.toast('Simpan atau batalkan dulu ' + d.n() + ' perubahan yang belum disimpan', true); return !!d.n(); };
+    d.html = function () { return '<div class="simpanbar' + (d.n() ? '' : ' hidden') + '" id="bar_' + mod + '"><span><b>' + d.n() + '</b> perubahan belum disimpan</span><span class="spacer"></span>' + G.btn('Batalkan', mod + '.batalDraf') + G.btn('Simpan', mod + '.simpanDraf', { cls: 'primary' }) + '</div>'; };
+    drafs.push(d); return d;
+  };
+  G.adaDraf = function () { return drafs.some(function (d) { return d.n() > 0; }); };
 
   // ---------- Hak akses ----------
   G.canEdit = function () { return !!G.S.user && Vault.canSave(G.S.user.role); };

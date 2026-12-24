@@ -11,7 +11,8 @@
   };
 
   // ---------- Rute ----------
-  G.route = function () { var r = location.hash.replace(/^#\/?/, ''); return G.routes[r] ? r : AWAL; };
+  // #/kontrak/K-123 -> rute "kontrak", G.param "K-123"
+  G.route = function () { var p = location.hash.replace(/^#\/?/, '').split('/'), r = p[0]; G.param = G.routes[r] && p[1] ? decodeURIComponent(p[1]) : ''; return G.routes[r] ? r : AWAL; };
   G.render = async function () {
     if (!S.user) return;
     var n = ++nrender, id = G.route(), r = G.routes[id], v = $('#view');
@@ -21,8 +22,9 @@
     try {
       for (var i = 0; i < (r.need || []).length; i++) await DB.get(r.need[i]);
       if (n !== nrender) return;
-      var t = document.createElement('section'); await r.view(t);
+      var t = document.createElement('section'), j = await r.view(t);
       if (n !== nrender) return;
+      if (j && j.t) { $('#pageTitle').textContent = j.t; $('#pageSub').textContent = j.s || ''; document.title = j.t + ' - General Service'; }
       v.replaceChildren.apply(v, Array.prototype.slice.call(t.childNodes)); v.setAttribute('data-r', id);
     } catch (e) { console.error(e); if (n === nrender) { v.innerHTML = '<div class="card card-pad"><h4 class="section-title">Data belum bisa dimuat</h4><p>' + esc(e.message) + '</p>' + G.btn('Coba lagi', 'app.ulang', { cls: 'primary' }) + '</div>'; v.removeAttribute('data-r'); } }
     side();
@@ -165,11 +167,12 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.kpi-click')) { e.preventDefault(); e.target.click(); }
   });
   root.addEventListener('hashchange', function () { G.closeDrawer(); root.scrollTo(0, 0); G.render(); });
+  root.addEventListener('beforeunload', function (e) { if (G.adaDraf()) e.preventDefault(); });
   // Data terbaru saat kembali ke tab ini. Form yang sedang diisi tidak ikut digambar ulang.
   var lastSync = Date.now();
   document.addEventListener('visibilitychange', function () {
     if (document.hidden || !S.user || DB.mode() !== 'github' || Date.now() - lastSync < 60000) return;
-    lastSync = Date.now(); DB.sync().then(function () { if (!/^(krp|rapat|pengaturan)$/.test(G.route()) && !$('#drawer').classList.contains('open')) G.render(); }).catch(function (e) { console.warn(e); });
+    lastSync = Date.now(); DB.sync().then(function () { if (!/^(krp|rapat|pengaturan)$/.test(G.route()) && !G.adaDraf() && !$('#drawer').classList.contains('open')) G.render(); }).catch(function (e) { console.warn(e); });
   });
 
   G.start = async function () {
