@@ -8,7 +8,7 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, serta
 | --- | --- |
 | Kendaraan KRP | Request per tanggal, tombol **Copy Hari Ini**, peringatan unit rusak, bentrok, dan SIM habis |
 | Riwayat KRP, Data Kendaraan | Rekap bulanan ke Excel, kondisi unit, mobil pengganti, driver |
-| Reservasi Tatap Muka | Pesanan riil dan hasil konversi Blanko dalam satu form, dua PDF, pengingat ketentuan SE |
+| Reservasi Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko sesuai harga maksimal kontrak, dua PDF, pengingat ketentuan SE |
 | RDP, AC & Listrik | Data rumah, unit AC per rumah atau kantor, request perbaikan |
 | Data Pekerja | Sumber pilihan Fungsi dan Nama di semua form |
 | TKO & Referensi | Dokumen PDF |
