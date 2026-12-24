@@ -25,7 +25,7 @@
   function teks(t) { return 'Tgl ' + G.dmy(t) + '\n\n' + daftar(t).map(function (r, i) { return blok(r, i + 1); }).join('\n\n'); }
 
   // ---------- Form request ----------
-  function baru() { return { tgl: K.hari || G.today(), jam: '07:00', fungsi: '', user: '', manual: false, sebut: '', sebutAuto: true, keperluan: '', pax: '', asal: 'Rantau', tujuan: '', balik: true, unit: '', nopol: '', driver: '', hp: '', catatan: '' }; }
+  function baru() { return { tgl: K.hari || G.today(), jam: '07:00', fungsi: '', user: '', manual: false, sebut: '', sebutAuto: true, keperluan: '', pax: '', asal: 'Rantau', tujuan: '', balik: false, unit: '', nopol: '', driver: '', hp: '', catatan: '' }; }
   function bacaForm() {
     var f = K.f;
     ['tgl', 'jam', 'keperluan', 'pax', 'asal', 'tujuan', 'catatan', 'hp', 'nopol'].forEach(function (k) { if ($('#k_' + k)) f[k] = G.val('k_' + k); });
