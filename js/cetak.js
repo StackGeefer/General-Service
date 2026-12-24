@@ -1,5 +1,5 @@
 /*
- * Cetak: dua PDF reservasi tatap muka dan export Excel.
+ * Cetak: dua PDF reservasi tatap muka, laporan bertabel (PDF), dan export Excel.
  *  - Form Permohonan  : susunan mengikuti lampiran SE rapat tatap muka (Rev02-15012025), isi konsumsi = hasil konversi (Blanko).
  *  - Permintaan Konsumsi : susunan mengikuti "Formulir Permintaan Konsumsi" Rantau Field, isi konsumsi = pesanan riil.
  */
@@ -103,19 +103,56 @@
     } catch (e) { G.toast('PDF gagal dibuat. ' + e.message, true); return false; } finally { G.loading(false); }
   };
 
+  // ---------- Laporan bertabel, A4 mendatar ----------
+  // o: { file, judul: ['...'], info: [[label, isi]], kolom: [[judul, lebar, 'l|c|r']], baris: [[...]], total: [[label, nilai, nomor kolom]], ttd: [[judul, sub, nama, jabatan]], kota }
+  // Baris berisi satu teks saja (['A. Rantau']) dicetak sebagai judul kelompok.
+  G.pdfTabel = async function (o) {
+    G.loading('Menyiapkan PDF…');
+    try {
+      var J = await JsPDF(), lg = await logo(), d = new J({ unit: 'pt', format: 'a4', orientation: 'landscape' }), L = 36, R = 806, B = 556, y = 0, xs = [L], pj = o.kolom.reduce(function (s, k) { return s + k[1]; }, 0);
+      o.kolom.forEach(function (k, i) { xs.push(xs[i] + k[1] * (R - L) / pj); });
+      var sel = function (s, i, yy, al) { d.text(s, al === 'r' ? xs[i + 1] - 4 : al === 'c' ? (xs[i] + xs[i + 1]) / 2 : xs[i] + 4, yy, al === 'r' ? { align: 'right' } : al === 'c' ? { align: 'center' } : undefined); };
+      var lebar = function (i) { return xs[i + 1] - xs[i] - 8; };
+      var kepala = function () {
+        d.setFont('helvetica', 'bold'); d.setFontSize(7.8); var h = o.kolom.map(function (k, i) { return wrap(d, k[0], lebar(i)); }), t2 = Math.max.apply(null, h.map(function (a) { return a.length; })) * 9.4 + 7;
+        d.setFillColor(232, 238, 247); d.rect(L, y, R - L, t2, 'F'); h.forEach(function (a, i) { d.rect(xs[i], y, xs[i + 1] - xs[i], t2); d.text(a, (xs[i] + xs[i + 1]) / 2, y + (t2 - a.length * 9.4) / 2 + 7.2, { align: 'center' }); }); y += t2; d.setFont('helvetica', 'normal');
+      };
+      var muat = function (h, tanpa) { if (y + h <= B) return; d.addPage(); y = 40; if (!tanpa) kepala(); };
+      d.setLineWidth(0.5); d.setDrawColor(120); d.addImage(lg.d, 'PNG', R - 104, 32, 104, 104 / lg.r);
+      d.setFont('helvetica', 'bold'); d.setFontSize(12.5); y = 48; o.judul.forEach(function (s, i) { d.text(t(s), L, y); y += 15; if (!i) d.setFontSize(10); });
+      d.setFontSize(9); y += 4; (o.info || []).forEach(function (a) { d.setFont('helvetica', 'normal'); d.text(t(a[0]), L, y); d.text(':', L + 104, y); var w = wrap(d, a[1], R - L - 230, 2); d.text(w, L + 112, y); y += w.length * 11 + 2.5; });
+      y += 4; kepala();
+      o.baris.forEach(function (r) {
+        if (r.length === 1) { muat(30); d.setFont('helvetica', 'bold'); d.setFillColor(246, 248, 251); d.rect(L, y, R - L, 14, 'FD'); d.text(wrap(d, r[0], R - L - 10, 1), L + 4, y + 9.8); d.setFont('helvetica', 'normal'); y += 14; return; }
+        var w = r.map(function (s, i) { return s === '' || s == null ? [''] : wrap(d, s, lebar(i)); }), h = Math.max.apply(null, w.map(function (a) { return a.length; })) * 9.4 + 5; muat(h);
+        w.forEach(function (a, i) { d.rect(xs[i], y, xs[i + 1] - xs[i], h); sel(a, i, y + 9.6, o.kolom[i][2]); }); y += h;
+      });
+      (o.total || []).forEach(function (r) { muat(15); d.setFont('helvetica', 'bold'); d.rect(L, y, R - L, 15); d.text(t(r[0]), xs[r[2]] - 6, y + 10.3, { align: 'right' }); sel(t(r[1]), r[2], y + 10.3, 'r'); d.setFont('helvetica', 'normal'); y += 15; });
+      if ((o.ttd || []).length) {
+        muat(122, true); y += 18; d.setFontSize(9); var n = o.ttd.length, w = (R - L) / n;
+        d.text((o.kota || 'Rantau') + ', ' + G.fmtDate(G.today()), L + (n - 1) * w, y); y += 15;
+        o.ttd.forEach(function (a, i) { ttd(d, L + i * w, y, w - 24, t(a[0]), t(a[1]), a[2], a[3]); });
+      }
+      var hal = d.getNumberOfPages(); for (var i = 1; i <= hal; i++) { d.setPage(i); d.setFont('helvetica', 'normal'); d.setFontSize(7.5); d.text('Halaman ' + i + ' dari ' + hal, R, 578, { align: 'right' }); }
+      G.download(d.output('blob'), t(o.file).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf'); G.toast('PDF diunduh');
+    } catch (e) { G.toast('PDF gagal dibuat. ' + e.message, true); } finally { G.loading(false); }
+  };
+
   // ---------- Excel ----------
-  // sheets: [{ nama, judul, kolom: [[judul, lebar]], baris: [[...]] }]
+  // sheets: [{ nama, judul, info: [[label, isi]], kolom: [[judul, lebar, format angka]], baris: [[...]], total: [...] }]
   G.excel = async function (file, sheets) {
     G.loading('Menyiapkan Excel…');
     try {
       await G.script('vendor/exceljs.min.js');
-      var wb = new root.ExcelJS.Workbook(), line = { style: 'thin', color: { argb: 'FFBFC8D4' } }, box = { top: line, left: line, bottom: line, right: line };
+      var wb = new root.ExcelJS.Workbook(), line = { style: 'thin', color: { argb: 'FFBFC8D4' } }, box = { top: line, left: line, bottom: line, right: line }, pakai = {};
       sheets.forEach(function (s) {
-        var ws = wb.addWorksheet(s.nama.slice(0, 31), { views: [{ state: 'frozen', ySplit: 3 }], pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
+        var nm = s.nama.slice(0, 31), n = 2, H = 3 + (s.info ? s.info.length : 0); while (pakai[nm.toLowerCase()]) nm = s.nama.slice(0, 27) + ' ' + n++; pakai[nm.toLowerCase()] = 1;
+        var ws = wb.addWorksheet(nm, { views: [{ state: 'frozen', ySplit: H }], pageSetup: { orientation: 'landscape', paperSize: 9, fitToPage: true, fitToWidth: 1, fitToHeight: 0 } });
         ws.getCell('A1').value = s.judul; ws.getCell('A1').font = { bold: true, size: 13 };
-        s.kolom.forEach(function (k, i) { ws.getColumn(i + 1).width = k[1]; var c = ws.getCell(3, i + 1); c.value = k[0]; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A5CC2' } }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = box; });
-        s.baris.forEach(function (r, i) { r.forEach(function (v, j) { var c = ws.getCell(4 + i, j + 1); c.value = v === '' || v == null ? null : v; c.border = box; c.alignment = { vertical: 'top', wrapText: true }; }); });
-        if (s.baris.length) ws.autoFilter = { from: { row: 3, column: 1 }, to: { row: 3 + s.baris.length, column: s.kolom.length } };
+        (s.info || []).forEach(function (a, i) { ws.getCell(2 + i, 1).value = a[0] + ': ' + a[1]; });
+        s.kolom.forEach(function (k, i) { ws.getColumn(i + 1).width = k[1]; var c = ws.getCell(H, i + 1); c.value = k[0]; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A5CC2' } }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = box; });
+        s.baris.concat(s.total ? [s.total] : []).forEach(function (r, i) { r.forEach(function (v, j) { var c = ws.getCell(H + 1 + i, j + 1), k = s.kolom[j]; c.value = v === '' || v == null ? null : v; c.border = box; c.alignment = { vertical: 'top', wrapText: true }; if (k && k[2] && typeof v === 'number') c.numFmt = k[2]; if (s.total && i === s.baris.length) c.font = { bold: true }; }); });
+        if (s.baris.length) ws.autoFilter = { from: { row: H, column: 1 }, to: { row: H + s.baris.length, column: s.kolom.length } };
       });
       G.download(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), file + '.xlsx');
       G.toast('Excel diunduh');
