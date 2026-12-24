@@ -1,0 +1,149 @@
+/* RDP: data rumah dinas, dengan AC dan Listrik menempel ke rumah / lokasi yang sama. */
+(function (root) {
+  'use strict';
+  var G = root.GS, esc = G.esc, $ = G.$;
+  var KOND = ['Baik', 'Rusak Ringan', 'Rusak Sedang', 'Rusak Berat', 'Tinggal Tapak', 'Belum dicek'], KAC = ['Baik', 'Sedang', 'Rusak', 'Belum dicek'];
+  var ST = ['Baru', 'Dikerjakan', 'Selesai', 'Batal'];
+  var D = { tab: 'rumah', x: { jalan: '', kead: '', kond: '', status: '', q: '' }, lim: 60, ac: { kond: '', area: '', q: '' }, acl: 60, k: { st: 'buka', q: '' } };
+
+  function rumah() { return DB.peek('rdp') || []; }
+  function ac() { return (DB.peek('ac') || []).filter(function (a) { return a.aktif !== false; }); }
+  function acSemua() { return DB.peek('ac') || []; }
+  function kf(t) { return 'kerja-' + String(t || G.today()).slice(0, 4); }
+  function kerja() { return (D.kf || []).reduce(function (a, n) { return a.concat(DB.peek(n) || []); }, []); }
+  function rm(id) { return rumah().filter(function (h) { return h.id === id; })[0]; }
+  function unitAc(id) { return acSemua().filter(function (a) { return a.id === id; })[0]; }
+  function buka(k) { return k.status === 'Baru' || k.status === 'Dikerjakan'; }
+  function kc(k) { return { Baik: 'ok', Sedang: 'warn', 'Rusak Ringan': 'warn', 'Rusak Sedang': 'warn', Rusak: 'bad', 'Rusak Berat': 'bad', 'Tinggal Tapak': 'bad' }[k] || ''; }
+  function sc(s) { return { Baru: 'bad', Dikerjakan: 'warn', Selesai: 'ok' }[s] || ''; }
+  function acNama(a) { return 'AC ' + a.pk + ' PK' + (a.no ? ' #' + a.no : ''); }
+
+  async function view(v) {
+    D.kf = (await DB.names('kerja-')).slice(-3); if (D.kf.indexOf(kf()) < 0) D.kf.push(kf());
+    await Promise.all(['rdp', 'ac'].concat(D.kf).map(function (n) { return DB.get(n); }));
+    var k = kerja().filter(buka), n = function (j) { return k.filter(function (z) { return z.jenis === j; }).length; };
+    v.innerHTML = '<div class="toolbar filt">' + G.chips([['rumah', 'Rumah', rumah().length], ['ac', 'AC', ac().length], ['listrik', 'Listrik']], D.tab, 'rdp.tab') + '<span class="spacer"></span>' +
+      (G.canEdit() ? (D.tab === 'rumah' ? '' : G.btn(D.tab === 'ac' ? 'Request perbaikan AC' : 'Request listrik', 'rdp.req', { cls: 'primary', v: D.tab === 'ac' ? 'AC' : 'Listrik' })) : '') + '</div>' + (D.tab === 'rumah' ? tabRumah() : D.tab === 'ac' ? tabAc(n('AC')) : tabKerja('Listrik'));
+  }
+
+  // ---------- Rumah ----------
+  function saring() {
+    var x = D.x;
+    return rumah().filter(function (h) { return (!x.jalan || h.jalan === x.jalan) && (!x.kead || h.keadaan === x.kead) && (!x.kond || h.kondisi === x.kond) && (!x.status || h.status === x.status) && (!x.q || G.match(x.q, [h.alamat, h.nama, h.perusahaan, h.fungsi, h.status, h.ket])); });
+  }
+  function tabRumah() {
+    var a = rumah(), x = D.x, l = saring(), isi = a.filter(function (h) { return h.keadaan === 'Terisi'; }).length, siap = a.filter(function (h) { return h.keadaan === 'Kosong' && h.kondisi === 'Baik'; }).length;
+    var acn = {}, kn = {}; ac().forEach(function (c) { if (c.rdp) acn[c.rdp] = (acn[c.rdp] || 0) + 1; }); kerja().filter(buka).forEach(function (k) { if (k.rdp) kn[k.rdp] = (kn[k.rdp] || 0) + 1; });
+    return '<div class="kpis">' + G.kpi('Semua rumah', a.length, '', 'rdp.kead', '', !x.kead && !x.kond) + G.kpi('Terisi', isi, '', 'rdp.kead', 'Terisi', x.kead === 'Terisi') + G.kpi('Kosong', a.length - isi, siap ? siap + ' dalam kondisi baik' : '', 'rdp.kead', 'Kosong', x.kead === 'Kosong') + G.kpi('Rusak berat', a.filter(function (h) { return h.kondisi === 'Rusak Berat'; }).length, '', 'rdp.kond', 'Rusak Berat', x.kond === 'Rusak Berat') + G.kpi('Tinggal tapak', a.filter(function (h) { return h.kondisi === 'Tinggal Tapak'; }).length, '', 'rdp.kond', 'Tinggal Tapak', x.kond === 'Tinggal Tapak') + '</div>' +
+      '<div class="card card-pad toolbar filt">' + G.filt('rd_j', 'Semua jalan', G.uniq(a.map(function (h) { return h.jalan; })).sort(), x.jalan, 'rdp.fJalan') + G.filt('rd_s', 'Semua status penghuni', G.uniq(a.map(function (h) { return h.status; })).sort(), x.status, 'rdp.fStatus') + G.filt('rd_k', 'Semua kondisi', KOND, x.kond, 'rdp.fKond') + '<input class="input grow" id="rd_q" data-inp="rdp.q" placeholder="Cari alamat, penghuni, perusahaan…" value="' + esc(x.q) + '">' + G.btn('Export Excel', 'rdp.excel', { cls: 'primary', dis: !l.length }) + '</div>' +
+      G.table(['Alamat', 'Penghuni', 'Fungsi', 'Status', 'Bangunan', 'Kondisi', 'AC / perbaikan'], l.slice(0, D.lim).map(function (h) {
+        return { act: 'rdp.buka', id: h.id, cls: 'clickable', c: ['<b>' + esc(h.alamat) + '</b>', h.nama ? '<b>' + esc(h.nama) + '</b><div class="small muted">' + esc(h.perusahaan) + '</div>' : G.badge('Kosong'), esc(h.fungsi || '-'), esc(h.status || '-'), esc(h.bangunan || '-'), G.badge(h.kondisi, kc(h.kondisi)), (acn[h.id] ? acn[h.id] + ' AC' : '<span class="muted">-</span>') + (kn[h.id] ? ' ' + G.badge(kn[h.id] + ' perbaikan', 'warn') : '')] };
+      }), 'Tidak ada rumah yang cocok') + lagi(l.length, D.lim, 'rdp.lagi');
+  }
+  function lagi(n, lim, act) { return n > lim ? '<div class="center" style="padding:14px">' + G.btn('Tampilkan lebih banyak (' + (n - lim) + ' lagi)', act) + '</div>' : ''; }
+  function drawerRumah(id) {
+    var h = rm(id), ed = G.canEdit(), a = ac().filter(function (c) { return c.rdp === id; }), k = kerja().filter(function (z) { return z.rdp === id; }).sort(function (p, q) { return q.tgl.localeCompare(p.tgl); });
+    G.drawer(h.alamat, 'Rumah No. urut ' + h.no + ' ' + G.badge(h.keadaan, h.keadaan === 'Terisi' ? 'ok' : ''),
+      '<div><div class="kepala"><h4 class="section-title">AC di rumah ini (' + a.length + ')</h4>' + (ed ? '<span>' + G.btn('Request AC', 'rdp.req', { cls: 'sm', v: 'AC', id: id }) + ' ' + G.btn('Request Listrik', 'rdp.req', { cls: 'sm', v: 'Listrik', id: id }) + ' ' + G.btn('Tambah AC', 'rdp.acEdit', { cls: 'sm', v: id }) + '</span>' : '') + '</div>' + (a.length ? '<ul class="lst">' + a.map(function (c) { return '<li><span>' + esc(acNama(c)) + '</span>' + G.badge(c.kondisi, kc(c.kondisi)) + '</li>'; }).join('') + '</ul>' : '<p class="muted small" style="margin:0">Belum ada AC tercatat.</p>') + '</div>' +
+      (k.length ? '<div><h4 class="section-title">Riwayat perbaikan</h4>' + k.map(kartuKerja).join('') + '</div>' : '') +
+      '<form data-sub="rdp.simpan" data-id="' + id + '"><h4 class="section-title">Data rumah</h4><fieldset' + (ed ? '' : ' disabled') + '><div class="fleet-form">' +
+      G.fld('Keadaan', G.sel('h_keadaan', ['Terisi', 'Kosong'], h.keadaan)) + G.fld('Kondisi', G.sel('h_kondisi', KOND, h.kondisi)) + G.fld('Nama penghuni', G.inp('h_nama', h.nama)) + G.fld('Perusahaan', G.inp('h_perusahaan', h.perusahaan, { list: 'h_pl' }) + dl('h_pl', 'perusahaan')) + G.fld('Fungsi', G.inp('h_fungsi', h.fungsi, { list: 'h_fl' }) + dl('h_fl', 'fungsi')) +
+      G.fld('Status penghuni', G.sel('h_status', [['', '-']].concat(G.uniq(['Pekerja', 'TKJP', 'Mitra Kerja', 'Pihak III', 'Mess'].concat(h.status))), h.status)) + G.fld('Jenis', G.inp('h_jenis', h.jenis, { list: 'h_jl' }) + dl('h_jl', 'jenis')) + G.fld('Bangunan', G.sel('h_bangunan', ['Permanent', 'Semi Permanent', 'Bangsal'], h.bangunan)) + G.fld('Keterangan', G.inp('h_ket', h.ket), 'wide') + '</div></fieldset>' + (ed ? '<div class="toolbar formfoot"><button class="btn primary" type="submit">Simpan</button></div>' : '') + '</form>' +
+      ((h.log || []).length ? '<div><h4 class="section-title">Riwayat penghuni</h4><ul class="lst">' + h.log.slice().reverse().map(function (g) { return '<li><span>' + esc((g.nama || 'Kosong') + (g.perusahaan ? ', ' + g.perusahaan : '')) + '</span><span class="small muted">sampai ' + esc(G.stampTxt(g.at)) + '</span></li>'; }).join('') + '</ul></div>' : ''), true);
+  }
+  function dl(id, k) { return '<datalist id="' + id + '">' + G.uniq(rumah().map(function (h) { return h[k]; })).sort().map(function (x) { return '<option value="' + esc(x) + '">'; }).join('') + '</datalist>'; }
+  async function tulis(ch, msg, tutup) {
+    G.loading('Menyimpan…');
+    try { await DB.save(ch, 'RDP'); if (tutup !== false) G.closeDrawer(); G.toast(msg); G.render(); return true; } catch (e) { G.toast('Belum tersimpan. ' + e.message, true); return false; } finally { G.loading(false); }
+  }
+
+  // ---------- AC ----------
+  function tabAc(nk) {
+    var a = ac(), x = D.ac, l = a.concat(x.kond ? [] : acSemua().filter(function (c) { return c.aktif === false; })).filter(function (c) { return (!x.kond || c.kondisi === x.kond) && (!x.area || c.area === x.area) && (!x.q || G.match(x.q, [c.lokasi, c.area, c.no, c.pk + ' pk', c.rdp ? (rm(c.rdp) || {}).alamat : ''])); }), ct = function (k) { return a.filter(function (c) { return c.kondisi === k; }).length; };
+    return '<div class="kpis">' + G.kpi('Semua AC', a.length, 'unit', 'rdp.acK', '', !x.kond) + ['Baik', 'Sedang', 'Rusak'].map(function (k) { return G.kpi(k, ct(k), Math.round(ct(k) / (a.length || 1) * 100) + '%', 'rdp.acK', k, x.kond === k); }).join('') + G.kpi('Request berjalan', nk, '') + '</div>' + tabKerja('AC') +
+      '<div class="card card-pad toolbar filt">' + G.filt('ac_a', 'Semua area', G.uniq(a.map(function (c) { return c.area; })).sort(), x.area, 'rdp.acA') + '<input class="input grow" id="ac_q" data-inp="rdp.acQ" placeholder="Cari lokasi…" value="' + esc(x.q) + '">' + G.btn('Export Excel', 'rdp.acExcel', { dis: !l.length }) + (G.canEdit() ? G.btn('Tambah AC', 'rdp.acEdit') : '') + '</div>' +
+      G.table(['No', 'Lokasi', 'Area', 'PK', 'Kondisi', ''], l.slice(0, D.acl).map(function (c) {
+        return { cls: c.aktif === false ? 'redup' : '', c: [esc(c.no || '-'), '<b>' + esc(c.lokasi) + '</b>' + (c.aktif === false ? ' ' + G.badge('nonaktif') : '') + (c.rdp && rm(c.rdp) ? '<div class="small muted">' + esc(rm(c.rdp).alamat) + '</div>' : ''), esc(c.area), esc(c.pk), G.badge(c.kondisi, kc(c.kondisi)), G.canEdit() ? '<div class="fleet-acts">' + G.btn('Ubah', 'rdp.acEdit', { cls: 'sm', id: c.id }) + G.btn('Request', 'rdp.req', { cls: 'sm', v: 'AC', id: c.id }) + '</div>' : ''] };
+      }), 'Tidak ada AC yang cocok') + lagi(l.length, D.acl, 'rdp.acLagi');
+  }
+  function drawerAc(id, h) {
+    var c = unitAc(id) || { lokasi: h ? rm(h).alamat : '', area: h ? 'PERUMAHAN / GS' : '', pk: '1', kondisi: 'Baik', rdp: h || '' };
+    G.drawer(id ? c.lokasi : 'Tambah AC', id ? 'AC No. ' + c.no : 'Data AC', '<form data-sub="rdp.acSimpan" data-id="' + esc(id || '') + '"><div class="fleet-form">' + G.fld('Lokasi', G.inp('c_lokasi', c.lokasi, { attr: 'required' }), 'wide') + G.fld('Rumah dinas (bila di RDP)', G.sel('c_rdp', [['', 'Bukan di RDP']].concat(rumah().map(function (r) { return [r.id, r.alamat]; })), c.rdp), 'wide') +
+      G.fld('Area', G.inp('c_area', c.area, { list: 'c_al' }) + '<datalist id="c_al">' + G.uniq(ac().map(function (z) { return z.area; })).map(function (z) { return '<option value="' + esc(z) + '">'; }).join('') + '</datalist>') + G.fld('PK', G.inp('c_pk', c.pk, { mode: 'decimal' })) + G.fld('Kondisi', G.sel('c_kondisi', KAC, c.kondisi)) +
+      '<div class="fleet-actions"><button class="btn primary" type="submit">' + (c.aktif === false ? 'Simpan dan aktifkan lagi' : 'Simpan') + '</button>' + (id && c.aktif !== false ? G.btn('Nonaktifkan AC', 'rdp.acNon', { cls: 'danger', id: id }) : '') + '</div></div></form>' +
+      ((c.log || []).length ? '<div><h4 class="section-title">Riwayat kondisi</h4><ul class="lst">' + c.log.slice().reverse().map(function (g) { return '<li><span>' + esc(g.dari + ' menjadi ' + g.ke) + '</span><span class="small muted">' + esc(G.stampTxt(g.at)) + '</span></li>'; }).join('') + '</ul></div>' : ''));
+  }
+  function ubahKondisiAc(id, ke) { return function (l) { return l.map(function (c) { return c.id === id && c.kondisi !== ke ? G.cap(Object.assign({}, c, { kondisi: ke, log: (c.log || []).concat([{ dari: c.kondisi, ke: ke, at: new Date().toISOString() }]) })) : c; }); }; }
+
+  // ---------- Request perbaikan (AC & Listrik) ----------
+  function teksKerja(k) {
+    var a = k.ac && unitAc(k.ac);
+    return 'Request ' + k.jenis + ' ' + G.dmy(k.tgl) + '\n\nLokasi : ' + k.lokasi + (a ? '\nUnit : ' + acNama(a) : '') + '\nKeluhan : ' + k.keluhan + '\nPelapor : ' + (k.pelapor || '-') + '\nHp No : ' + (G.hp(k.hp) || '-') + (k.pelaksana ? '\nPelaksana : ' + k.pelaksana : '') + '\nStatus : ' + k.status;
+  }
+  function kartuKerja(k) {
+    var a = k.ac && unitAc(k.ac);
+    return '<div class="kerja"><div class="kerja-h"><b>' + esc(k.lokasi) + '</b>' + G.badge(k.status, sc(k.status)) + (k.prio === 'Mendesak' && buka(k) ? G.badge('Mendesak', 'bad') : '') + '</div><div>' + esc(k.keluhan) + '</div><div class="small muted">' + esc([k.jenis + (a ? ', ' + acNama(a) : ''), G.fmtShort(k.tgl), k.pelapor, k.pelaksana ? 'Pelaksana ' + k.pelaksana : '', k.tindakan].filter(Boolean).join(' · ')) + '</div><div class="fleet-acts">' + G.btn('Copy', 'rdp.kCopy', { cls: 'sm', id: k.id }) + (G.canEdit() ? G.btn('Ubah', 'rdp.kEdit', { cls: 'sm', id: k.id }) + (k.status === 'Baru' ? G.btn('Dikerjakan', 'rdp.kSt', { cls: 'sm', id: k.id, v: 'Dikerjakan' }) : '') + (buka(k) ? G.btn('Selesai', 'rdp.kSt', { cls: 'sm primary', id: k.id, v: 'Selesai' }) : '') : '') + '</div></div>';
+  }
+  function tabKerja(j) {
+    var x = D.k, a = kerja().filter(function (k) { return k.jenis === j; }), b = a.filter(buka), l = (x.st === 'buka' ? b : a.filter(function (k) { return k.status === x.st; })).filter(function (k) { return !x.q || G.match(x.q, [k.lokasi, k.keluhan, k.pelapor, k.pelaksana]); }).sort(function (p, q) { return (q.tgl + q.id).localeCompare(p.tgl + p.id); });
+    var ct = function (s) { return a.filter(function (k) { return k.status === s; }).length; };
+    if (j === 'AC' && !a.length) return '';
+    return '<div class="card card-pad"><div class="kepala"><h4 class="section-title">Request ' + j + '</h4>' + (a.length ? G.btn('Export Excel', 'rdp.kExcel', { cls: 'sm', v: j }) : '') + '</div>' + (a.length ? G.chips([['buka', 'Berjalan', b.length], ['Selesai', 'Selesai', ct('Selesai')], ['Batal', 'Batal', ct('Batal')]], x.st, 'rdp.kF') : '') + (l.length ? '<div class="kerja-list">' + l.map(kartuKerja).join('') + '</div>' : '<p class="muted small" style="margin:14px 0 0">' + (a.length ? 'Tidak ada request di bagian ini.' : 'Belum ada request ' + j + '. Catat lewat tombol Request di atas atau dari halaman tiap rumah.') + '</p>') + '</div>';
+  }
+  function drawerKerja(k, baru) {
+    var h = k.rdp ? rm(k.rdp) : null, lok = G.uniq(rumah().map(function (z) { return z.alamat; }).concat(ac().filter(function (c) { return !c.rdp; }).map(function (c) { return c.lokasi; })));
+    D.draf = k;
+    G.drawer(baru ? 'Request ' + k.jenis : 'Ubah request ' + k.jenis, h ? esc(h.alamat) : '', '<form data-sub="rdp.kSimpan" data-id="' + esc(baru ? '' : k.id) + '"><div class="fleet-form">' + G.fld('Tanggal', G.inp('w_tgl', k.tgl, { type: 'date', attr: 'required' })) + G.fld('Prioritas', G.sel('w_prio', ['Biasa', 'Mendesak'], k.prio)) +
+      G.fld('Lokasi', G.inp('w_lokasi', k.lokasi, { list: 'w_ll', attr: 'required', chg: 'rdp.wLokasi', ph: 'Ketik alamat atau nama kantor' }) + '<datalist id="w_ll">' + lok.map(function (z) { return '<option value="' + esc(z) + '">'; }).join('') + '</datalist>', 'wide') + (k.jenis === 'AC' ? '<div class="wide" id="w_acbox">' + pilihAc(k.lokasi, k.ac) + '</div>' : '') +
+      G.fld('Keluhan / pekerjaan', '<textarea class="input" id="w_keluhan" rows="3" required>' + esc(k.keluhan) + '</textarea>', 'wide') + G.fld('Pelapor', G.inp('w_pelapor', k.pelapor)) + G.fld('No. HP pelapor', G.inp('w_hp', G.hp(k.hp), { mode: 'tel' })) + G.fld('Pelaksana', G.inp('w_pelaksana', k.pelaksana)) + G.fld('Status', G.sel('w_status', ST, k.status)) + G.fld('Tindakan / hasil', G.inp('w_tindakan', k.tindakan), 'wide') +
+      '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>');
+  }
+  function acDi(lok) { var h = rumah().filter(function (z) { return z.alamat === lok; })[0]; return ac().filter(function (c) { return h ? c.rdp === h.id : c.lokasi === lok; }); }
+  function pilihAc(lok, cur) { var a = acDi(lok); return G.fld('Unit AC', G.sel('w_ac', [['', a.length ? 'Belum tahu unitnya' : 'Tidak ada AC tercatat di lokasi ini']].concat(a.map(function (c) { return [c.id, acNama(c) + ' · ' + c.kondisi]; })), cur)); }
+  function kerjaBy(id) { return kerja().filter(function (k) { return k.id === id; })[0]; }
+
+  G.routes.rdp = { t: 'RDP, AC & Listrik', s: 'Rumah dinas, unit AC, dan request perbaikan', need: ['master'], view: view };
+  G.mod.rdp = {
+    tab: function (el) { D.tab = el.getAttribute('data-v'); G.render(); }, buka: function (el) { drawerRumah(el.getAttribute('data-id')); },
+    kead: function (el) { D.x.kead = el.getAttribute('data-v'); D.x.kond = ''; D.lim = 60; G.render(); }, kond: function (el) { D.x.kond = el.getAttribute('data-v'); D.x.kead = ''; D.lim = 60; G.render(); },
+    fJalan: function (el) { D.x.jalan = el.value; D.lim = 60; G.render(); }, fStatus: function (el) { D.x.status = el.value; D.lim = 60; G.render(); }, fKond: function (el) { D.x.kond = el.value; D.lim = 60; G.render(); }, q: function (el) { D.x.q = el.value; D.lim = 60; G.renderKeep(el); }, lagi: function () { D.lim += 120; G.renderKeep(); },
+    acK: function (el) { D.ac.kond = el.getAttribute('data-v'); D.acl = 60; G.render(); }, acA: function (el) { D.ac.area = el.value; D.acl = 60; G.render(); }, acQ: function (el) { D.ac.q = el.value; D.acl = 60; G.renderKeep(el); }, acLagi: function () { D.acl += 120; G.renderKeep(); },
+    acEdit: function (el) { drawerAc(el.getAttribute('data-id'), el.getAttribute('data-v')); },
+    simpan: function (el) {
+      var id = el.getAttribute('data-id'), n = {}; ['keadaan', 'kondisi', 'nama', 'perusahaan', 'fungsi', 'status', 'jenis', 'bangunan', 'ket'].forEach(function (k) { n[k] = G.val('h_' + k); });
+      if (n.keadaan === 'Terisi' && !n.nama) return G.toast('Isi nama penghuni, atau ubah keadaan menjadi Kosong', true);
+      if (n.keadaan === 'Kosong') n.nama = n.perusahaan = n.fungsi = n.status = n.jenis = '';
+      return tulis({ rdp: function (l) { return l.map(function (h) { if (h.id !== id) return h; var log = h.log || []; if (h.nama !== n.nama && h.nama) log = log.concat([{ nama: h.nama, perusahaan: h.perusahaan, status: h.status, at: new Date().toISOString() }]); return G.cap(Object.assign({}, h, n, { log: log })); }); } }, 'Data rumah tersimpan');
+    },
+    acSimpan: function (el) {
+      var id = el.getAttribute('data-id'), n = { lokasi: G.val('c_lokasi'), rdp: G.val('c_rdp'), area: G.val('c_area'), pk: G.val('c_pk'), kondisi: G.val('c_kondisi'), aktif: true };
+      return tulis({ ac: function (l) { if (!id) return l.concat([G.cap(Object.assign({ id: G.uid('AC'), no: l.reduce(function (a, c) { return Math.max(a, c.no || 0); }, 0) + 1, log: [], aktif: true }, n))]); return ubahKondisiAc(id, n.kondisi)(l).map(function (c) { return c.id === id ? G.cap(Object.assign({}, c, n)) : c; }); } }, 'Data AC tersimpan');
+    },
+    acNon: async function (el) { var id = el.getAttribute('data-id'); if (await G.ask('Nonaktifkan AC ini?', 'AC tidak dihitung lagi. Datanya tetap tersimpan.', 'Nonaktifkan', true)) return tulis({ ac: function (l) { return l.map(function (c) { return c.id === id ? G.cap(Object.assign({}, c, { aktif: false })) : c; }); } }, 'AC dinonaktifkan'); },
+    req: function (el) {
+      var id = el.getAttribute('data-id') || '', j = el.getAttribute('data-v'), h = rm(id), a = unitAc(id); if (a && a.rdp) h = rm(a.rdp);
+      drawerKerja({ jenis: j, tgl: G.today(), prio: 'Biasa', lokasi: h ? h.alamat : a ? a.lokasi : '', rdp: h ? h.id : '', ac: a ? a.id : '', keluhan: '', pelapor: h ? h.nama : '', hp: '', pelaksana: '', status: 'Baru', tindakan: '' }, true);
+    },
+    wLokasi: function (el) { if ($('#w_acbox')) $('#w_acbox').innerHTML = pilihAc(el.value.trim(), ''); },
+    kEdit: function (el) { drawerKerja(kerjaBy(el.getAttribute('data-id'))); }, kCopy: function (el) { return G.copy(teksKerja(kerjaBy(el.getAttribute('data-id'))), 'Request tersalin'); }, kF: function (el) { D.k.st = el.getAttribute('data-v'); G.render(); },
+    kSimpan: function (el) {
+      var id = el.getAttribute('data-id'), lama = id ? kerjaBy(id) : null, lok = G.val('w_lokasi'), h = rumah().filter(function (z) { return z.alamat === lok; })[0], st = G.val('w_status');
+      var n = { jenis: D.draf.jenis, tgl: G.val('w_tgl'), prio: G.val('w_prio'), lokasi: lok, rdp: h ? h.id : '', ac: G.val('w_ac') || '', keluhan: G.val('w_keluhan'), pelapor: G.val('w_pelapor'), hp: G.val('w_hp').replace(/\D/g, ''), pelaksana: G.val('w_pelaksana'), status: st, tindakan: G.val('w_tindakan'), selesai: st === 'Selesai' ? (lama && lama.selesai) || G.today() : '' };
+      var nid = id || G.uid('W'), ch = {};
+      if (lama && kf(lama.tgl) !== kf(n.tgl)) ch[kf(lama.tgl)] = function (l) { return l.filter(function (k) { return k.id !== nid; }); };
+      ch[kf(n.tgl)] = function (l) { return l.filter(function (k) { return k.id !== nid; }).concat([G.cap(Object.assign({}, lama || { dibuat: new Date().toISOString() }, n, { id: nid }))]); };
+      if (!lama && n.ac && unitAc(n.ac).kondisi === 'Baik') ch.ac = ubahKondisiAc(n.ac, 'Rusak');
+      if (st === 'Selesai' && (!lama || lama.status !== 'Selesai') && n.ac) ch.ac = ubahKondisiAc(n.ac, 'Baik');
+      return tulis(ch, 'Request ' + n.jenis + ' tersimpan');
+    },
+    kSt: function (el) {
+      var k = kerjaBy(el.getAttribute('data-id')), st = el.getAttribute('data-v'), ch = {};
+      ch[kf(k.tgl)] = function (l) { return l.map(function (z) { return z.id === k.id ? G.cap(Object.assign({}, z, { status: st, selesai: st === 'Selesai' ? G.today() : '' })) : z; }); };
+      if (st === 'Selesai' && k.ac) ch.ac = ubahKondisiAc(k.ac, 'Baik');
+      return tulis(ch, st === 'Selesai' && k.ac ? 'Selesai. Kondisi AC diubah menjadi Baik.' : 'Status diubah: ' + st);
+    },
+    excel: function () { return G.excel('Data RDP Rantau ' + G.today(), [{ nama: 'RDP', judul: 'DATA RUMAH DINAS PERUSAHAAN - RANTAU FIELD', kolom: [['No', 6], ['Alamat', 30], ['Nama', 28], ['Perusahaan', 30], ['Fungsi', 22], ['Status', 14], ['Jenis', 14], ['Keadaan', 11], ['Bangunan', 16], ['Kondisi', 15], ['Keterangan', 26]], baris: saring().map(function (h) { return [h.no, h.alamat, h.nama, h.perusahaan, h.fungsi, h.status, h.jenis, h.keadaan, h.bangunan, h.kondisi, h.ket]; }) }]); },
+    acExcel: function () { return G.excel('Data AC Rantau ' + G.today(), [{ nama: 'AC', judul: 'PEMETAAN UNIT AC - RANTAU FIELD', kolom: [['No', 6], ['Lokasi', 32], ['Alamat RDP', 30], ['Fungsi / Area', 32], ['PK', 7], ['Kondisi', 13]], baris: ac().map(function (c) { return [c.no, c.lokasi, c.rdp && rm(c.rdp) ? rm(c.rdp).alamat : '', c.area, +c.pk || c.pk, c.kondisi]; }) }]); },
+    kExcel: function (el) { var j = el.getAttribute('data-v'); return G.excel('Request ' + j + ' ' + G.today(), [{ nama: 'Request ' + j, judul: 'REQUEST PERBAIKAN ' + j.toUpperCase(), kolom: [['No', 6], ['Tanggal', 18], ['Lokasi', 32], ['Unit', 16], ['Keluhan', 40], ['Prioritas', 11], ['Pelapor', 24], ['No. HP', 16], ['Pelaksana', 24], ['Status', 12], ['Tindakan', 34], ['Tanggal selesai', 18]], baris: kerja().filter(function (k) { return k.jenis === j; }).sort(function (a, b) { return a.tgl.localeCompare(b.tgl); }).map(function (k, i) { return [i + 1, G.fmtDate(k.tgl), k.lokasi, k.ac && unitAc(k.ac) ? acNama(unitAc(k.ac)) : '', k.keluhan, k.prio, k.pelapor, G.hp(k.hp), k.pelaksana, k.status, k.tindakan, G.fmtDate(k.selesai)]; }) }]); }
+  };
+})(typeof self !== 'undefined' ? self : this);

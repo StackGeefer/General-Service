@@ -1,0 +1,6 @@
+# Data mentah tidak boleh masuk repo. Data website disimpan terenkripsi di data/.
+*.xlsx
+*.xls
+*Cadangan*.json
+seed*.json
+dist/
