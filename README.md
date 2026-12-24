@@ -11,11 +11,9 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | Reservasi Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko sesuai harga maksimal kontrak, dua PDF, pengingat ketentuan SE |
 | Daftar RDP | Data rumah, unit AC per rumah atau kantor, request perbaikan AC dan listrik |
 | Layanan Service | Reservasi pantry, event, LPG rumah dinas, perlengkapan, kirim surat, karangan bunga, mess, dan mobilisasi |
-| Riwayat Layanan | Riwayat reservasi, rekap tagihan bulanan, dan konsumsi rapat dari Reservasi Tatap Muka yang dicocokkan dengan Blanko |
 | Cleaning Service | Reservasi pekerjaan kebersihan per area serta permintaan alat dan bahan |
-| Riwayat Cleaning | Riwayat reservasi, nilai kebersihan tiap area per minggu, rekap bulanan |
 | Babat | Reservasi babat rumput, angkut sampah, dan tebang pohon. Lokasi dipilih dari daftar dan volumenya terisi otomatis |
-| Riwayat Babat | Riwayat reservasi, volume tiap lokasi per minggu, penebangan pohon, rekap bulanan |
+| Riwayat Pelayanan | Riwayat reservasi dan rekap bulanan, satu bagian untuk tiap layanan. Layanan Service: konsumsi rapat yang dicocokkan dengan Blanko. Cleaning Service: nilai kebersihan tiap area. Babat: volume tiap lokasi dan penebangan pohon |
 | Monitoring Kontrak | Nilai, masa, realisasi per bulan, status PR, RO, SA, dan perkiraan kapan nilai kontrak habis |
 | Realisasi RK | RKAP dan realisasi per program tiap tahun, proyeksi setahun, dan rencana tahun depan |
 | Data Pekerja | Sumber pilihan Fungsi dan Nama di semua form |
@@ -27,6 +25,7 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 - Alurnya: isi form, **Copy** untuk dikirim ke pelaksana, cetak PDF, lalu tekan **Selesai** dan isi volume atau jumlah yang benar-benar dikerjakan. Yang belum dikerjakan bisa langsung disiapkan untuk tanggal baru.
 - PDF yang tersedia: Surat Perintah Pelaksanaan Pekerjaan, formulir permintaan alat, formulir permintaan konsumsi untuk pantry, SPK bulanan beserta rincian pekerjaannya, dan laporan bulanan.
 - Reservasi yang selesai otomatis masuk rekap bulan itu, menurut tanggal selesainya.
+- Riwayat Pelayanan (`#/pelayanan-riwayat/<id>`) dipakai bersama. Isi tiap bagian datang dari `riwayat()` di menunya, dan bulan yang dipilih berlaku untuk semua bagian. Alamat lama seperti `#/babat-riwayat` tetap berfungsi.
 
 ## Tagihan bulanan
 
