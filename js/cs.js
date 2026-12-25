@@ -65,7 +65,7 @@
     ],
     lokasi: function () { return area().filter(function (a) { return a.aktif !== false; }).map(function (a) { return { id: a.id, n: a.n, a: a.g, g: '', s: '', v: 0 }; }); }, riwayat: bagian
   });
-  G.rsv.bulan(S);
+  G.rsv.bulan(S, 'cs');
 
   // ---------- Riwayat dan rekap ----------
   async function bagian() {

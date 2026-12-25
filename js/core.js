@@ -218,13 +218,17 @@
 
   // ---------- Menu yang bisa disembunyikan ----------
   // Pilihannya disimpan di master.fitur dan berlaku untuk semua akun. Datanya tidak ikut disembunyikan dari modul lain
-  G.fitur = function (k) { return !!((DB.peek('master') || {}).fitur || {})[k]; };
+  G.fitur = function (k) { var f = (DB.peek('master') || {}).fitur || {}; return f[k] != null ? !!f[k] : k === 'beranda'; };
 
   // ---------- Hak akses ----------
   G.canEdit = function () { return !!G.S.user && Vault.canSave(G.S.user.role); };
   G.canManage = function () { return !!G.S.user && Vault.canManage(G.S.user.role); };
   G.me = function () { return G.S.user ? G.S.user.name : ''; };
   G.cap = function (r) { return Object.assign(r, { at: new Date().toISOString(), by: G.me() }); };
+  // Ubah banyak baris sekaligus. berkas(r) = file tempat baris itu tersimpan. Baris yang statusnya sudah diubah orang lain dilewati
+  G.ubahBanyak = function (l, berkas, isi) {
+    var st = {}, ch = {}; l.forEach(function (r) { st[r.id] = r.status; ch[berkas(r)] = function (a) { return a.map(function (x) { return st[x.id] && x.status === st[x.id] ? G.cap(Object.assign({}, x, isi)) : x; }); }; }); return ch;
+  };
 
   // ---------- Pekerja per fungsi (dropdown bertingkat) ----------
   G.fungsiList = function (extra) {

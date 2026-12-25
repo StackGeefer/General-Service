@@ -95,7 +95,7 @@
     pdfBulan: function (m) { var r = rincian(m); return r ? G.pdfRincian(Object.assign({ file: 'Rincian Pekerjaan Babat ' + m }, r)) : G.toast('Belum ada volume untuk ' + G.monthName(m), true); },
     spkRinci: function (m) { return rincian(m); }, riwayat: bagian
   });
-  G.rsv.bulan(S);
+  G.rsv.bulan(S, 'babat');
   function pendek(p) { return p[1].replace(/^Pembabatan rumput Area /, 'Rumput ').replace(/^Penebangan pohon diameter /, 'Pohon ').replace(/^Pengangkutan.*/, 'Sampah'); }
   // Lampiran SPK: volume satu bulan menurut jenis pekerjaan. Memakai laporan vendor bila sudah ada, selain itu reservasi bulan itu
   function rincian(m) {

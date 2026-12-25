@@ -77,7 +77,7 @@
     ],
     lokasi: function () { return []; }, riwayat: bagian
   });
-  G.rsv.bulan(S);
+  G.rsv.bulan(S, 'layanan');
 
   // ---------- Riwayat dan rekap ----------
   async function bagian() {

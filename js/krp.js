@@ -2,7 +2,7 @@
 (function (root) {
   'use strict';
   var G = root.GS, esc = G.esc, $ = G.$;
-  var K = { hari: '', f: null, edit: null, bulan: '', flt: { status: '', fungsi: '', unit: '', q: '' }, uf: { kond: '', q: '' }, tab: 'unit' };
+  var K = { hari: '', f: null, edit: null, bulan: '', file: [], rt: 'daftar', lim: 80, flt: { status: '', fungsi: '', unit: '', q: '' }, uf: { kond: '', q: '' }, tab: 'unit' };
   var AKTIF = function (r) { return r.status !== 'Batal'; };
 
   function bln(t) { return 'krp-' + t.slice(0, 7); }
@@ -15,6 +15,15 @@
   function nopolOf(u) { return u ? (u.kondisi !== 'Operasi' && u.ganti ? u.ganti : u.nopol) : ''; }
   // Urutan input dipakai sebagai nomor, supaya nomor yang sudah dikirim tidak bergeser.
   function daftar(t) { return (DB.peek(bln(t)) || []).filter(function (r) { return r.tgl === t && AKTIF(r); }).sort(function (a, b) { return a.urut - b.urut; }); }
+
+  // Tiga file terakhir ditambah bulan ini dan minggu depan
+  async function muatDekat() {
+    var t = G.today(), a = await DB.getSemua('krp-', 3); G.S.krpBulan = G.uniq(a.concat([bln(t), bln(G.addDays(t, 7))])).sort();
+    await Promise.all(G.S.krpBulan.map(function (n) { return DB.get(n); }));
+  }
+  function gabung(ns) { return ns.reduce(function (a, n) { return a.concat(DB.peek(n) || []); }, []); }
+  function termuat() { return gabung(G.uniq((G.S.krpBulan || []).concat(K.file, [bln(K.hari || G.today())]))); }
+  function lewat(l) { var t = G.today(); return l.filter(function (r) { return r.status === 'Terjadwal' && r.tgl < t; }); }
 
   // ---------- Teks Copy ----------
   function blok(r, i) {
@@ -93,19 +102,19 @@
     var t = K.hari, l = daftar(t), hariIni = t === G.today();
     return '<div class="card card-pad" id="krpHari"><div class="harih"><button type="button" class="icon-btn" data-act="krp.geser" data-v="-1" aria-label="Hari sebelumnya">‹</button><div class="harit"><b>' + (hariIni ? 'Hari ini' : esc(G.fmtHari(t).split(',')[0])) + '</b><span class="muted">' + esc(G.fmtDate(t)) + '</span></div><button type="button" class="icon-btn" data-act="krp.geser" data-v="1" aria-label="Hari berikutnya">›</button></div>' +
       (l.length ? G.btn('Copy ' + (hariIni ? 'Hari Ini' : G.fmtShort(t)) + ' (' + l.length + ')', 'krp.copyHari', { cls: 'success full' }) + '<div class="krp-list">' + l.map(function (r, i) {
-        return '<div class="krp-it"><pre>' + esc(blok(r, i + 1)) + '</pre><div class="krp-meta small muted">' + esc([r.fungsi, r.user, r.keperluan, r.pax ? r.pax + ' orang' : ''].filter(Boolean).join(' · ')) + '</div><div class="fleet-acts">' +
-          G.btn('Copy', 'krp.copy', { cls: 'sm', id: r.id }) + (G.canEdit() ? G.btn('Ubah', 'krp.ubahData', { cls: 'sm', id: r.id }) + G.btn('Batalkan', 'krp.batal', { cls: 'sm danger', id: r.id }) : '') + '</div></div>';
+        return '<div class="krp-it"><pre>' + esc(blok(r, i + 1)) + '</pre><div class="krp-meta small muted">' + esc([r.fungsi, r.user, r.keperluan, r.pax ? r.pax + ' orang' : '', r.status === 'Selesai' ? 'Selesai' : ''].filter(Boolean).join(' · ')) + '</div><div class="fleet-acts">' +
+          G.btn('Copy', 'krp.copy', { cls: 'sm', id: r.id }) + (G.canEdit() ? G.btn('Ubah', 'krp.ubahData', { cls: 'sm', id: r.id }) + G.btn('Pakai lagi', 'krp.salin', { cls: 'sm', id: r.id, title: 'Buat request baru dengan isi yang sama' }) + G.btn('Batalkan', 'krp.batal', { cls: 'sm danger', id: r.id }) : '') + '</div></div>';
       }).join('') + '</div>' : '<p class="muted center" style="margin:28px 0">Belum ada request untuk tanggal ini.</p>') + '</div>';
   }
   function muat(t) { return DB.get(bln(t)); }
   async function view(v) {
     K.hari = K.hari || G.today(); K.f = K.f || baru();
-    var r = await Promise.all([DB.getSemua('krp-', 3), muat(K.hari), muat(K.f.tgl || K.hari)]); G.S.krpBulan = r[0];
+    await Promise.all([muatDekat(), muat(K.hari), muat(K.f.tgl || K.hari)]);
     v.innerHTML = '<div class="fleet-grid">' + (G.canEdit() ? form() : '') + '<div class="fleet-side">' + kartuHari() + '</div></div>';
   }
   function segarHari() { var e = $('#krpHari'); if (e) e.outerHTML = kartuHari(); }
   function segarForm() { var e = $('#krpForm'); if (e) G.tukar(e, form()); }
-  function cari(id) { var out = null; [K.hari.slice(0, 7), K.bulan.replace('krp-', '')].forEach(function (m) { if (!out && m) out = (DB.peek('krp-' + m) || []).filter(function (r) { return r.id === id; })[0]; }); return out; }
+  function cari(id) { return termuat().filter(function (r) { return r.id === id; })[0]; }
 
   async function simpan() {
     var f = bacaForm();
@@ -140,27 +149,50 @@
     try { await DB.save(ch, 'kendaraan KRP'); G.toast('Status diubah: ' + st); G.bacaIsian(G.route()); G.render(); } catch (e) { G.toast('Belum tersimpan. ' + e.message, true); } finally { G.loading(false); }
   }
 
+  // Request yang tanggalnya sudah lewat ditandai selesai sekaligus
+  async function selesaikan(l) {
+    var t = l.map(function (r) { return r.tgl; }).sort(); if (!l.length) return;
+    if (!(await G.ask('Tandai ' + l.length + ' request selesai?', '<p>Request yang masih Terjadwal dari ' + esc(G.fmtDate(t[0]) + (t[0] === t[t.length - 1] ? '' : ' sampai ' + G.fmtDate(t[t.length - 1]))) + '.</p><p class="muted small">Kalau ada yang tidak jadi berangkat, batalkan dulu request itu di Riwayat KRP.</p>', 'Tandai selesai'))) return;
+    G.loading('Menyimpan…');
+    try { await DB.save(G.ubahBanyak(l, function (r) { return bln(r.tgl); }, { status: 'Selesai' }), 'kendaraan KRP'); G.toast(l.length + ' request ditandai selesai'); await G.render(); } catch (e) { G.toast('Belum tersimpan. ' + e.message, true); } finally { G.loading(false); }
+  }
+
   // ---------- Riwayat ----------
+  // K.bulan berisi satu bulan (krp-2026-12) atau satu tahun (krp-2026)
+  function setahun() { return K.bulan.length === 8; }
+  function nmBulan() { return setahun() ? 'Tahun ' + K.bulan.slice(4) : G.monthName(K.bulan.slice(4)); }
   function saring() {
-    var x = K.flt;
-    return (DB.peek(K.bulan) || []).filter(function (r) { return (!x.status || r.status === x.status) && (!x.fungsi || r.fungsi === x.fungsi) && (!x.unit || r.unit === x.unit) && (!x.q || G.match(x.q, [r.user, r.sebut, r.driver, r.unit, r.nopol, r.rute, r.keperluan, r.fungsi])); })
+    var x = K.flt, tl = lewat(gabung(K.file));
+    return gabung(K.file).filter(function (r) { return (!x.status || (x.status === 'lewat' ? tl.indexOf(r) >= 0 : r.status === x.status)) && (!x.fungsi || r.fungsi === x.fungsi) && (!x.unit || r.unit === x.unit) && (!x.q || G.match(x.q, [r.user, r.sebut, r.driver, r.unit, r.nopol, r.rute, r.keperluan, r.fungsi])); })
       .sort(function (a, b) { return (b.tgl + b.jam).localeCompare(a.tgl + a.jam); });
   }
+  // Jumlah perjalanan menurut fungsi, kendaraan, driver, dan tujuan. Yang batal tidak dihitung
+  var REKAP = [['Fungsi', 'fungsi'], ['Tujuan', 'tujuan'], ['Kendaraan', 'unit'], ['Driver', 'driver']], KOS = 'Belum diisi';
+  function per(l, k) { var o = {}; l.forEach(function (r) { var n = r[k] || KOS; o[n] = (o[n] || 0) + 1; }); return Object.keys(o).map(function (n) { return [n, o[n]]; }).sort(function (a, b) { return (a[0] === KOS) - (b[0] === KOS) || b[1] - a[1] || a[0].localeCompare(b[0]); }); }
+  function hRekap(l) {
+    if (!l.length) return '<div class="card card-pad">' + G.empty('Belum ada yang bisa direkap', 'Rekap dihitung dari request yang tidak batal.') + '</div>';
+    var bl = setahun() ? G.blnDaftar(K.bulan.slice(4) + '-01', K.bulan.slice(4) + '-12') : [];
+    return (bl.length ? '<div class="card card-pad"><h4 class="section-title">Perjalanan per bulan</h4>' + G.kolom(bl.map(function (m) { var n = l.filter(function (r) { return r.tgl.slice(0, 7) === m; }).length; return { l: G.blnS(m), v: n, t: G.monthName(m) + '|' + n + ' perjalanan' }; }), 'Perjalanan per bulan ' + nmBulan(), G.nf) + '</div>' : '') +
+      '<div class="rekap4">' + REKAP.map(function (z) {
+        var a = per(l, z[1]), mx = Math.max.apply(null, a.map(function (x) { return x[1]; })), ks = a[a.length - 1][0] === KOS && a.length > 12 ? a.pop() : null;
+        return '<div class="card card-pad"><h4 class="section-title">Per ' + z[0].toLowerCase() + '</h4><ul class="lst bar n">' + a.slice(0, 12).map(function (x) { return '<li><span>' + esc(x[0]) + G.meter(x[1] / mx, x[0] === KOS ? 'abu' : '', x[0] + ' ' + x[1] + ' perjalanan') + '</span><b>' + G.nf(x[1]) + '</b></li>'; }).join('') + '</ul>' + (a.length > 12 || ks ? '<p class="small muted ket2">' + [a.length > 12 ? a.length - 12 + ' lainnya ada di Export Excel.' : '', ks ? ks[1] + ' perjalanan belum diisi ' + z[0].toLowerCase() + 'nya.' : ''].filter(Boolean).join(' ') + '</p>' : '') + '</div>';
+      }).join('') + '</div>';
+  }
   async function riwayat(v) {
-    var ms = await DB.names('krp-'), cur = bln(G.today()); if (ms.indexOf(cur) < 0) ms.push(cur); ms.sort().reverse();
-    if (!K.bulan || ms.indexOf(K.bulan) < 0) K.bulan = cur;
-    var all = await DB.get(K.bulan), x = K.flt, l = saring(), ak = all.filter(AKTIF), ct = function (s) { return all.filter(function (r) { return r.status === s; }).length; };
-    var top = {}; ak.forEach(function (r) { if (r.unit) top[r.unit] = (top[r.unit] || 0) + 1; });
-    var tu = Object.keys(top).sort(function (a, b) { return top[b] - top[a]; });
-    v.innerHTML = '<div class="card card-pad toolbar filt">' + G.sel('kr_b', ms.map(function (m) { return [m, G.monthName(m.slice(4))]; }), K.bulan, 'krp.rBulan') +
+    var ms = await DB.names('krp-'), cur = bln(G.today()), th; if (ms.indexOf(cur) < 0) ms.push(cur); ms.sort().reverse(); th = G.uniq(ms.map(function (m) { return m.slice(0, 8); }));
+    if (ms.concat(th).indexOf(K.bulan) < 0) K.bulan = cur;
+    K.file = ms.filter(function (m) { return m.indexOf(K.bulan) === 0; }); await Promise.all(K.file.map(function (n) { return DB.get(n); }));
+    var all = gabung(K.file), x = K.flt, l = saring(), ak = l.filter(AKTIF), lw = lewat(all), ct = function (s) { return all.filter(function (r) { return r.status === s; }).length; }, tu = per(all.filter(function (r) { return AKTIF(r) && r.unit; }), 'unit')[0];
+    v.innerHTML = '<div class="card card-pad toolbar filt">' + G.sel('kr_b', [{ g: 'Per bulan', o: ms.map(function (m) { return [m, G.monthName(m.slice(4))]; }) }, { g: 'Satu tahun', o: th.map(function (t) { return [t, 'Tahun ' + t.slice(4)]; }) }], K.bulan, 'krp.rBulan') +
       G.filt('kr_f', 'Semua fungsi', G.uniq(all.map(function (r) { return r.fungsi; })), x.fungsi, 'krp.rF') + G.filt('kr_u', 'Semua kendaraan', G.uniq(all.map(function (r) { return r.unit; })).sort(), x.unit, 'krp.rU') +
       '<input class="input grow" id="kr_q" data-inp="krp.rQ" placeholder="Cari user, driver, tujuan…" value="' + esc(x.q) + '">' + G.btn('Export Excel', 'krp.excel', { cls: 'primary', dis: !all.length }) + '</div>' +
-      '<div class="kpis">' + G.kpi('Total request', all.length, G.monthName(K.bulan.slice(4)), 'krp.rS', '', !x.status) + G.kpi('Terjadwal', ct('Terjadwal'), '', 'krp.rS', 'Terjadwal', x.status === 'Terjadwal') + G.kpi('Selesai', ct('Selesai'), '', 'krp.rS', 'Selesai', x.status === 'Selesai') + G.kpi('Batal', ct('Batal'), '', 'krp.rS', 'Batal', x.status === 'Batal') +
-      G.kpi('Paling sering dipakai', tu[0] || '-', tu[0] ? top[tu[0]] + ' perjalanan' : '') + '</div>' +
-      G.table(['Tanggal', 'User', 'Rute', 'Kendaraan', 'Driver', 'Status', ''], l.map(function (r) {
+      (G.canEdit() && lw.length ? '<div class="note kepala"><span>' + lw.length + ' request sudah lewat tanggalnya dan masih Terjadwal.</span><span class="fleet-acts">' + G.btn(x.status === 'lewat' ? 'Tampilkan semua' : 'Lihat', 'krp.rS', { cls: 'sm', v: x.status === 'lewat' ? '' : 'lewat' }) + G.btn('Tandai selesai', 'krp.rSelesai', { cls: 'sm primary' }) + '</span></div>' : '') +
+      '<div class="kpis">' + G.kpi('Total request', all.length, nmBulan(), 'krp.rS', '', !x.status) + G.kpi('Terjadwal', ct('Terjadwal'), '', 'krp.rS', 'Terjadwal', x.status === 'Terjadwal') + G.kpi('Selesai', ct('Selesai'), '', 'krp.rS', 'Selesai', x.status === 'Selesai') + G.kpi('Batal', ct('Batal'), '', 'krp.rS', 'Batal', x.status === 'Batal') +
+      G.kpi('Sering dipakai', tu ? tu[0] : '-', tu ? tu[1] + ' perjalanan' : '') + '</div><div class="toolbar filt">' + G.chips([['daftar', 'Daftar', l.length], ['rekap', 'Rekap']], K.rt, 'krp.rTab') + '</div>' +
+      (K.rt === 'rekap' ? hRekap(ak) : G.table(['Tanggal', 'User', 'Rute', 'Kendaraan', 'Driver', 'Status', ''], l.slice(0, K.lim).map(function (r) {
         return { cls: r.status === 'Batal' ? 'redup' : '', c: ['<b>' + esc(G.fmtShort(r.tgl)) + '</b><div class="small muted">' + esc(r.jam.replace(':', '.')) + ' WIB</div>', '<b>' + esc(r.sebut) + '</b><div class="small muted">' + esc(r.user + ' · ' + r.fungsi) + '</div>', esc(r.rute) + (r.keperluan ? '<div class="small muted">' + esc(r.keperluan) + '</div>' : ''), '<b>' + esc(r.unit || '-') + '</b><div class="small muted">' + esc(r.nopol) + '</div>', esc(r.driver || '-') + '<div class="small muted">' + esc(G.hp(r.hp)) + '</div>', G.badge(r.status, { Selesai: 'ok', Batal: 'bad' }[r.status] || 'ro'),
-          '<div class="fleet-acts">' + G.btn('Copy', 'krp.copy', { cls: 'sm', id: r.id }) + (G.canEdit() ? (r.status === 'Terjadwal' ? G.btn('Selesai', 'krp.selesai', { cls: 'sm', id: r.id }) + G.btn('Ubah', 'krp.ubahData', { cls: 'sm', id: r.id }) + G.btn('Batalkan', 'krp.batal', { cls: 'sm danger', id: r.id }) : G.btn('Jadwalkan lagi', 'krp.jadwal', { cls: 'sm', id: r.id })) : '') + '</div>'] };
-      }), all.length ? 'Tidak ada request yang cocok dengan filter' : 'Belum ada request di bulan ini');
+          '<div class="fleet-acts">' + G.btn('Copy', 'krp.copy', { cls: 'sm', id: r.id }) + (G.canEdit() ? (r.status === 'Terjadwal' ? G.btn('Selesai', 'krp.selesai', { cls: 'sm', id: r.id }) + G.btn('Ubah', 'krp.ubahData', { cls: 'sm', id: r.id }) : G.btn('Jadwalkan lagi', 'krp.jadwal', { cls: 'sm', id: r.id })) + G.btn('Pakai lagi', 'krp.salin', { cls: 'sm', id: r.id, title: 'Buat request baru dengan isi yang sama' }) + (r.status === 'Terjadwal' ? G.btn('Batalkan', 'krp.batal', { cls: 'sm danger', id: r.id }) : '') : '') + '</div>'] };
+      }), all.length ? 'Tidak ada request yang cocok dengan filter' : 'Belum ada request di ' + (setahun() ? 'tahun' : 'bulan') + ' ini') + (l.length > K.lim ? '<div class="center" style="padding:14px">' + G.btn('Tampilkan lebih banyak (' + (l.length - K.lim) + ' lagi)', 'krp.rLagi') + '</div>' : ''));
   }
 
   // ---------- Data kendaraan & driver ----------
@@ -207,8 +239,11 @@
   }
   async function excel() {
     var rows = saring().slice().reverse(); if (!rows.length) return G.toast('Tidak ada data untuk diexport', true);
-    await G.excel('Request KRP ' + G.monthName(K.bulan.slice(4)), [{ nama: 'Request KRP', judul: 'REQUEST KENDARAAN KRP - ' + G.monthName(K.bulan.slice(4)).toUpperCase(), kolom: [['No', 5], ['Tanggal', 18], ['Pukul', 8], ['Fungsi', 11], ['Nama User', 28], ['Melayani', 22], ['Keperluan', 30], ['Rute', 30], ['Penumpang', 11], ['Unit', 10], ['No. Polisi', 13], ['Driver', 22], ['No. HP', 16], ['Status', 12], ['Catatan', 26]],
-      baris: rows.map(function (r, i) { return [i + 1, G.fmtDate(r.tgl), r.jam.replace(':', '.'), r.fungsi, r.user, r.sebut, r.keperluan, r.rute, +r.pax || '', r.unit, r.nopol, r.driver, G.hp(r.hp), r.status, r.catatan]; }) }]);
+    var nm = nmBulan(), ak = rows.filter(AKTIF);
+    await G.excel('Request KRP ' + nm, [{ nama: 'Request KRP', judul: 'REQUEST KENDARAAN KRP - ' + nm.toUpperCase(), kolom: [['No', 5], ['Tanggal', 18], ['Pukul', 8], ['Fungsi', 11], ['Nama User', 28], ['Melayani', 22], ['Keperluan', 30], ['Rute', 30], ['Penumpang', 11], ['Unit', 10], ['No. Polisi', 13], ['Driver', 22], ['No. HP', 16], ['Status', 12], ['Catatan', 26]],
+      baris: rows.map(function (r, i) { return [i + 1, G.fmtDate(r.tgl), r.jam.replace(':', '.'), r.fungsi, r.user, r.sebut, r.keperluan, r.rute, +r.pax || '', r.unit, r.nopol, r.driver, G.hp(r.hp), r.status, r.catatan]; }) }].concat(ak.length ? REKAP.map(function (z) {
+      return { nama: 'Per ' + z[0], judul: 'PERJALANAN PER ' + z[0].toUpperCase() + ' - ' + nm.toUpperCase(), kolom: [['No', 5], [z[0], 30], ['Perjalanan', 13, '#,##0'], ['Porsi', 10, '0.0%']], baris: per(ak, z[1]).map(function (a, i) { return [i + 1, a[0], a[1], a[1] / ak.length]; }), total: ['', 'Jumlah', ak.length, ''] };
+    }) : []));
   }
 
   function isian() {
@@ -225,6 +260,9 @@
   G.routes['krp-unit'] = { t: 'Data Kendaraan', s: 'Kondisi unit, alokasi, dan driver', need: ['master', 'unit'], view: dataUnit };
   G.mod.krp = {
     teks: teks, blok: blok, simpan: simpan, excel: excel,
+    // Dipakai Beranda
+    muat: muatDekat, hari: daftar, lewat: function () { return lewat(termuat()); }, nanti: function (a, b) { return termuat().filter(function (r) { return AKTIF(r) && r.tgl >= a && r.tgl <= b; }); }, simHabis: function (r) { var d = driver(r.driver); return d && d.sim && d.sim < r.tgl ? d.sim : ''; },
+    keHari: function (el) { K.hari = el.getAttribute('data-v') || G.today(); location.hash = '#/krp'; }, lihatLewat: function () { var l = lewat(termuat()).map(function (r) { return bln(r.tgl); }).sort(); K.bulan = G.uniq(l).length > 1 && l[0].slice(0, 8) === l[l.length - 1].slice(0, 8) ? l[0].slice(0, 8) : l[0]; K.rt = 'daftar'; K.flt = { status: 'lewat', fungsi: '', unit: '', q: '' }; location.hash = '#/krp-riwayat'; }, selesaiLewat: function () { return selesaikan(lewat(termuat())); },
     ubah: function (el) { var f = bacaForm(); $('#k_rute').textContent = f.tujuan ? rute(f) : ''; $('#k_warn').innerHTML = warn(f); if (el.id === 'k_tgl' && f.tgl) muat(f.tgl).then(function () { if ($('#k_warn')) $('#k_warn').innerHTML = warn(K.f); }).catch(function (e) { G.toast(e.message, true); }); },
     fungsi: function (el) { var f = bacaForm(); f.fungsi = el.value; f.user = ''; if (f.sebutAuto) f.sebut = ''; f.manual = f.fungsi !== '' && !G.pekerja(f.fungsi).length; segarForm(); },
     user: function (el) {
@@ -249,8 +287,16 @@
       K.edit = r.id; K.f = Object.assign(baru(), r, { manual: !G.orang(r.user), sebutAuto: false, hp: G.hp(r.hp) }); K.asal = Object.assign({}, K.f); K.hari = r.tgl;
       if (G.route() === 'krp') { segarForm(); segarHari(); $('#krpForm').scrollIntoView({ block: 'start' }); } else location.hash = '#/krp';
     },
+    // Request baru dengan isi yang sama. Nomor polisi dan nomor HP memakai data terbaru
+    salin: async function (el) {
+      var r = cari(el.getAttribute('data-id')), t = G.today(), u; if (!r || !(await G.bolehTimpa('krp'))) return;
+      u = unit(r.unit); K.edit = null; K.hari = r.tgl < t ? t : G.addDays(r.tgl, 1); K.f = baru(); ['jam', 'fungsi', 'user', 'sebut', 'keperluan', 'pax', 'asal', 'tujuan', 'balik', 'unit', 'driver', 'catatan'].forEach(function (k) { K.f[k] = r[k]; });
+      Object.assign(K.f, { manual: !G.orang(r.user), sebutAuto: false, nopol: u ? nopolOf(u) : r.nopol, hp: G.hp((driver(r.driver) || {}).hp || r.hp) });
+      if (G.route() === 'krp') { await muat(K.hari); segarForm(); segarHari(); $('#krpForm').scrollIntoView({ block: 'start' }); } else location.hash = '#/krp'; G.toast('Periksa tanggalnya, lalu simpan');
+    },
     batal: function (el) { return status(el.getAttribute('data-id'), 'Batal'); }, selesai: function (el) { return status(el.getAttribute('data-id'), 'Selesai'); }, jadwal: function (el) { return status(el.getAttribute('data-id'), 'Terjadwal'); },
-    rBulan: function (el) { K.bulan = el.value; K.flt = { status: '', fungsi: '', unit: '', q: '' }; G.render(); }, rF: function (el) { K.flt.fungsi = el.value; G.render(); }, rU: function (el) { K.flt.unit = el.value; G.render(); }, rS: function (el) { K.flt.status = el.getAttribute('data-v'); G.render(); }, rQ: function (el) { K.flt.q = el.value; G.renderKeep(el); },
+    rBulan: function (el) { K.bulan = el.value; K.lim = 80; K.flt = { status: '', fungsi: '', unit: '', q: '' }; G.render(); }, rF: function (el) { K.flt.fungsi = el.value; K.lim = 80; G.render(); }, rU: function (el) { K.flt.unit = el.value; K.lim = 80; G.render(); }, rS: function (el) { K.flt.status = el.getAttribute('data-v'); K.lim = 80; G.render(); }, rQ: function (el) { K.flt.q = el.value; K.lim = 80; G.renderKeep(el); },
+    rTab: function (el) { K.rt = el.getAttribute('data-v'); G.render(); }, rLagi: function () { K.lim += 160; G.renderKeep(); }, rSelesai: function () { return selesaikan(lewat(gabung(K.file))); },
     uTab: function (el) { K.tab = el.getAttribute('data-v'); K.uf.q = ''; G.render(); }, uK: function (el) { K.uf.kond = el.getAttribute('data-v'); G.render(); }, uQ: function (el) { K.uf.q = el.value; G.renderKeep(el); },
     uEdit: function (el) { uDrawer(el.getAttribute('data-id')); }, dEdit: function (el) { dDrawer(el.getAttribute('data-id')); },
     uSimpan: function (el) {

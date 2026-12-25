@@ -18,9 +18,9 @@
   function sc(s) { return { Baru: 'bad', Dikerjakan: 'warn', Selesai: 'ok' }[s] || ''; }
   function acNama(a) { return 'AC ' + a.pk + ' PK' + (a.no ? ' #' + a.no : ''); }
 
+  async function muatKerja() { D.kf = (await DB.names('kerja-')).slice(-3); if (D.kf.indexOf(kf()) < 0) D.kf.push(kf()); await Promise.all(D.kf.map(function (n) { return DB.get(n); })); }
   async function view(v) {
-    D.kf = (await DB.names('kerja-')).slice(-3); if (D.kf.indexOf(kf()) < 0) D.kf.push(kf());
-    await Promise.all(['rdp', 'ac'].concat(D.kf).map(function (n) { return DB.get(n); }));
+    await Promise.all(['rdp', 'ac'].map(function (n) { return DB.get(n); }).concat([muatKerja()]));
     var k = kerja().filter(buka), n = function (j) { return k.filter(function (z) { return z.jenis === j; }).length; };
     v.innerHTML = '<div class="toolbar filt">' + G.chips([['rumah', 'Rumah', rumah().length], ['ac', 'AC', ac().length], ['listrik', 'Listrik']], D.tab, 'rdp.tab') + '<span class="spacer"></span>' +
       (G.canEdit() ? (D.tab === 'rumah' ? '' : G.btn(D.tab === 'ac' ? 'Request perbaikan AC' : 'Request listrik', 'rdp.req', { cls: 'primary', v: D.tab === 'ac' ? 'AC' : 'Listrik' })) : '') + '</div>' + (D.tab === 'rumah' ? tabRumah() : D.tab === 'ac' ? tabAc(n('AC')) : tabKerja('Listrik'));
@@ -104,6 +104,8 @@
 
   G.routes.rdp = { t: 'Daftar RDP', s: 'Rumah dinas, unit AC, dan request perbaikan', need: ['master'], view: view };
   G.mod.rdp = {
+    // Dipakai Beranda
+    muatKerja: muatKerja, kerja: kerja, terbuka: function () { return kerja().filter(buka); }, keKerja: function (el) { D.tab = el.getAttribute('data-v'); D.k = { st: 'buka', q: '' }; location.hash = '#/rdp'; },
     tab: function (el) { D.tab = el.getAttribute('data-v'); G.render(); }, buka: function (el) { drawerRumah(el.getAttribute('data-id')); },
     kead: function (el) { D.x.kead = el.getAttribute('data-v'); D.x.kond = ''; D.lim = 60; G.render(); }, kond: function (el) { D.x.kond = el.getAttribute('data-v'); D.x.kead = ''; D.lim = 60; G.render(); },
     fJalan: function (el) { D.x.jalan = el.value; D.lim = 60; G.render(); }, fStatus: function (el) { D.x.status = el.value; D.lim = 60; G.render(); }, fKond: function (el) { D.x.kond = el.value; D.lim = 60; G.render(); }, q: function (el) { D.x.q = el.value; D.lim = 60; G.renderKeep(el); }, lagi: function () { D.lim += 120; G.renderKeep(); },
