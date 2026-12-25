@@ -23,11 +23,13 @@
     return '<section class="ag-s"><div class="kepala"><h4 class="section-title">' + esc(judul) + (l.length ? ' (' + l.length + ')' : '') + '</h4><span class="fleet-acts">' + tombol + '</span></div>' + (l.length ? '<div class="ag-l">' + l.sort(perJam).map(baris).join('') + '</div>' : '<p class="muted small">' + kosong + '</p>') + '</section>';
   }
   function tambah(l, href, cls) { return G.canEdit() ? '<a class="btn sm ' + (cls || '') + '" href="' + href + '">' + l + '</a>' : ''; }
+  // Tulisan tombol yang dipendekkan di HP
+  function dua(l, kcl) { return '<span class="lbr">' + l + '</span><span class="kcl">' + kcl + '</span>'; }
   function jadwal(t, l) {
-    var nm = B.h ? 'besok' : 'hari ini', cp = 'Copy ' + (B.h ? 'Besok' : 'Hari Ini'), k = G.mod.krp.hari(t).map(dKrp), r = G.mod.rapat.hari(t).map(dRapat), ada = l.filter(function (c) { return c.hari(t).length; }), tdk = l.filter(function (c) { return ada.indexOf(c) < 0; });
+    var nm = B.h ? 'besok' : 'hari ini', cp = dua('Copy ' + (B.h ? 'Besok' : 'Hari Ini'), 'Copy'), k = G.mod.krp.hari(t).map(dKrp), r = G.mod.rapat.hari(t).map(dRapat), ada = l.filter(function (c) { return c.hari(t).length; }), tdk = l.filter(function (c) { return ada.indexOf(c) < 0; });
     // Layanan yang ada pekerjaannya punya bagian sendiri. Yang lain cukup tombol untuk membuat reservasi
-    return bagian('Kendaraan KRP', k, (k.length ? G.btn(cp, 'beranda.copyKrp', { cls: 'sm success', v: t }) : '') + tambah('Request baru', '#/krp', 'primary'), 'Belum ada request kendaraan ' + nm + '.') + bagian('Rapat', r, tambah('Reservasi baru', '#/rapat', 'primary'), 'Belum ada rapat ' + nm + '.') +
-      ada.map(function (c) { return bagian(c.nama, c.hari(t).map(function (x) { return dKerja(c, x); }), G.btn(cp, 'rsv.copyDari', { cls: 'sm success', v: c.id + '|' + t }) + tambah('Reservasi baru', '#/' + c.id, 'primary')); }).join('') +
+    return bagian('Kendaraan KRP', k, (k.length ? G.btn(cp, 'beranda.copyKrp', { cls: 'sm success', v: t }) : '') + tambah(dua('Request baru', '+ Baru'), '#/krp', 'primary'), 'Belum ada request kendaraan ' + nm + '.') + bagian('Rapat', r, tambah(dua('Reservasi baru', '+ Baru'), '#/rapat', 'primary'), 'Belum ada rapat ' + nm + '.') +
+      ada.map(function (c) { return bagian(c.nama, c.hari(t).map(function (x) { return dKerja(c, x); }), G.btn(cp, 'rsv.copyDari', { cls: 'sm success', v: c.id + '|' + t }) + tambah(dua('Reservasi baru', '+ Baru'), '#/' + c.id, 'primary')); }).join('') +
       (tdk.length ? bagian(ada.length ? 'Layanan lain' : 'Pekerjaan', [], tdk.map(function (c) { return tambah(esc(c.nama), '#/' + c.id); }).join(''), 'Belum ada ' + (ada.length ? 'reservasi ' + tdk.map(function (c) { return c.nama; }).join(' dan ') : 'pekerjaan layanan, cleaning, atau babat') + ' ' + nm + '.') : '');
   }
   function depan(l) {

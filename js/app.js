@@ -13,13 +13,14 @@
   // ---------- Rute ----------
   // #/kontrak/K-123 -> rute "kontrak", G.param "K-123"
   G.route = function () { var p = location.hash.replace(/^#\/?/, '').split('/'), r = p[0]; G.param = G.routes[r] && p[1] ? decodeURIComponent(p[1]) : ''; return G.routes[r] ? r : G.fitur('beranda') ? 'beranda' : 'krp'; };
+  function bukaMenu(ya) { $('.sidebar').classList.toggle('buka', ya); $('#menuBtn').setAttribute('aria-expanded', ya); }
   G.render = async function () {
     if (!S.user) return;
     var n = ++nrender, id = G.route(), r = G.routes[id], v = $('#view'), dari = v.getAttribute('data-r');
     if (dari && dari !== id) G.bacaIsian(dari); // yang sudah diketik tetap ada saat kembali ke form itu
     $('#pageTitle').textContent = r.t; $('#pageSub').textContent = r.s; document.title = r.t + ' - General Service';
     G.$$('.nav a[data-route]').forEach(function (a) { var on = a.getAttribute('data-route') === id; a.classList.toggle('active', on); if (on) { a.setAttribute('aria-current', 'page'); var nv = $('#nav'); if (nv.scrollWidth > nv.clientWidth) nv.scrollLeft = a.offsetLeft - nv.offsetLeft - 60; } else a.removeAttribute('aria-current'); });
-    if (dari !== id) { v.innerHTML = '<div class="card card-pad muted">Memuat data…</div>'; v.removeAttribute('data-r'); }
+    if (dari !== id) { bukaMenu(false); v.innerHTML = '<div class="card card-pad muted">Memuat data…</div>'; v.removeAttribute('data-r'); }
     try {
       await Promise.all((r.need || []).map(function (k) { return DB.get(k); }));
       if (n !== nrender) return;
@@ -91,6 +92,13 @@
     // Halaman bisa tampil dari simpanan browser, jadi periksa apakah ada yang lebih baru
     if (DB.mode() === 'github' && Date.now() - (S.segar || 0) > 1e4) segarkan(true); else cekT = Date.now();
   }
+  async function unduhCadangan(ket) { G.download(new Blob([JSON.stringify(await DB.backup())], { type: 'application/json' }), 'Cadangan General Service ' + G.today() + ket + '.json'); }
+  // Isi file cadangan dalam kata-kata, mis. "12 request KRP, 398 reservasi rapat, 603 rumah"
+  function isiCadangan(o) {
+    return [[/^krp-/, 'request KRP'], [/^rapat-/, 'reservasi rapat'], [/^reservasi-/, 'reservasi pekerjaan'], [/^kerja-/, 'perbaikan AC dan listrik'], [/^rdp$/, 'rumah'], [/^ac$/, 'unit AC'], [/^unit$/, 'kendaraan']].map(function (x) {
+      return [Object.keys(o.files).reduce(function (a, k) { return a + (x[0].test(k) ? o.files[k].length : 0); }, 0), x[1]];
+    }).concat([[(o.files.master.pekerja || []).length, 'pekerja']]).filter(function (x) { return x[0]; }).map(function (x) { return G.nf(x[0]) + ' ' + x[1]; }).join(', ') || 'pengaturan saja';
+  }
   function cekPw(a, b, kata) { return a.length < Vault.PW_MIN ? 'Password minimal ' + Vault.PW_MIN + ' karakter' : a !== b ? 'Ulangi password belum sama' : Vault.lemah(a, kata) ? 'Password ini mudah ditebak. Hindari nama, tahun, dan kata umum seperti pertamina.' : ''; }
   function pwBaru(id) { return '<span class="combo"><input class="input" type="password" id="' + id + '" autocomplete="new-password" required>' + G.btn('Buatkan', 'app.buatPw', { v: id, title: 'Buat password acak dan salin' }) + '</span>'; }
   async function bacaJson(f) { try { return DB.cekCadangan(JSON.parse(await f.text())); } catch (e) { throw new Error(e instanceof SyntaxError ? 'File ini bukan data General Service.' : e.message); } }
@@ -128,6 +136,7 @@
   G.mod.app = {
     closeDrawer: G.closeDrawer, ulang: function () { DB.reset(); return G.render(); }, muatUlang: function () { location.reload(); },
     lihat: function (el) { var i = el.parentNode.querySelector('input'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; el.classList.toggle('on', on); },
+    navigasi: function () { bukaMenu(!$('.sidebar').classList.contains('buka')); },
     buatPw: function (el) { var e = document.getElementById(el.getAttribute('data-v')); e.type = 'text'; e.value = Vault.acakPw(); return G.copy(e.value, 'Password dibuat dan tersalin. Kirim langsung ke orangnya.'); },
     keluar: function () { S.user = null; hapusSesi(); try { sessionStorage.removeItem(ISIAN); } catch (e) { /* abaikan */ } location.reload(); },
     masuk: async function () {
@@ -180,11 +189,11 @@
       if (await kerja('Menghubungkan ke GitHub…', async function () { baru = await DB.setToken(t); if (tgl || ada) await DB.save({ master: function (m) { m.tokenExp = tgl; return m; } }, 'pengaturan'); }, 'Tersambung ke GitHub') && baru) G.toast('Semua data sudah terkirim ke GitHub');
     },
     tokenTgl: function () { var tgl = G.val('gh_exp'); return kerja('Menyimpan…', function () { return DB.save({ master: function (m) { m.tokenExp = tgl; return m; } }, 'pengaturan'); }, 'Tanggal tersimpan'); },
-    cadangan: async function () { if (!(await G.ask('Unduh cadangan?', 'File berisi semua data tanpa enkripsi. Simpan di tempat yang aman.', 'Unduh'))) return; return kerja('Menyiapkan cadangan…', async function () { G.download(new Blob([JSON.stringify(await DB.backup())], { type: 'application/json' }), 'Cadangan General Service ' + G.today() + '.json'); await DB.save({ master: function (m) { m.cadangan = { tgl: G.today(), by: G.me() }; return m; } }, 'pengaturan'); }, 'Cadangan diunduh'); },
+    cadangan: async function () { if (!(await G.ask('Unduh cadangan?', 'File berisi semua data tanpa enkripsi. Simpan di tempat yang aman.', 'Unduh'))) return; return kerja('Menyiapkan cadangan…', async function () { await unduhCadangan(''); await DB.save({ master: function (m) { m.cadangan = { tgl: G.today(), by: G.me() }; return m; } }, 'pengaturan'); }, 'Cadangan diunduh'); },
     pulih: async function (el) {
       var f = el.files[0]; el.value = ''; if (!f) return; var o; try { o = await bacaJson(f); } catch (e) { return G.toast(e.message, true); }
-      if (!(await G.ask('Ganti data dengan isi file ini?', '<p>Data yang ada sekarang akan diganti isi <b>' + esc(f.name) + '</b>: ' + esc(Object.keys(o.files).join(', ')) + '.</p><p class="muted small">Unduh cadangan dulu bila ragu.</p>', 'Ganti data', true))) return;
-      return kerja('Memulihkan data…', function () { return DB.restore(o, 'pemulihan cadangan'); }, 'Data dipulihkan');
+      if (!(await G.ask('Ganti data dengan cadangan ini?', '<p><b>' + esc(f.name) + '</b>' + (o.at ? ', dibuat ' + esc(G.stampTxt(o.at)) : '') + '. Isinya ' + isiCadangan(o) + '.</p><p>Catatan yang dibuat sesudah cadangan ini bisa hilang. Data yang sekarang diunduh dulu ke perangkat ini sebagai pengaman.</p>', 'Ganti data', true))) return;
+      return kerja('Memulihkan data…', async function () { await unduhCadangan(' sebelum dipulihkan'); return DB.restore(o, 'pemulihan cadangan'); }, 'Data dipulihkan');
     }
   };
 
@@ -263,7 +272,7 @@
     if (t.b.contains(e.target) || !dekat(e, t)) { tekan = null; return; }
     if (teruskan(t)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
-  document.addEventListener('click', function (e) { var a = e.target.closest('[data-act]'); if (a && a.getAttribute('data-act') && !a.disabled) kirim(a.getAttribute('data-act'), a, e); else if (e.target.id === 'scrim') G.closeDrawer(); });
+  document.addEventListener('click', function (e) { var a = e.target.closest('[data-act]'); if (a && a.getAttribute('data-act') && !a.disabled) { if ($('#loading').classList.contains('hidden')) kirim(a.getAttribute('data-act'), a, e); } else if (e.target.id === 'scrim') G.closeDrawer(); }); // selama masih menyimpan, tombol tidak menerima Enter
   document.addEventListener('change', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-chg'); if (c) kirim(c, e.target, e); });
   document.addEventListener('input', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-inp'); if (c) kirim(c, e.target, e); });
   document.addEventListener('submit', function (e) {
