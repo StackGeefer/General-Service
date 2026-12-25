@@ -1,4 +1,4 @@
-/* Kerangka aplikasi: login, pembuatan akun pertama, menu, pengaturan, dan pengiriman kejadian ke modul. */
+/* Kerangka aplikasi: login, pembuatan akun pertama, menu, pengaturan, penyegaran data, dan pengiriman kejadian ke modul. */
 (function (root) {
   'use strict';
   var G = root.GS, S = G.S, esc = G.esc, $ = G.$;
@@ -15,20 +15,23 @@
   G.route = function () { var p = location.hash.replace(/^#\/?/, '').split('/'), r = p[0]; G.param = G.routes[r] && p[1] ? decodeURIComponent(p[1]) : ''; return G.routes[r] ? r : AWAL; };
   G.render = async function () {
     if (!S.user) return;
-    var n = ++nrender, id = G.route(), r = G.routes[id], v = $('#view');
+    var n = ++nrender, id = G.route(), r = G.routes[id], v = $('#view'), dari = v.getAttribute('data-r');
+    if (dari && dari !== id) G.bacaIsian(dari); // yang sudah diketik tetap ada saat kembali ke form itu
     $('#pageTitle').textContent = r.t; $('#pageSub').textContent = r.s; document.title = r.t + ' - General Service';
     G.$$('.nav a[data-route]').forEach(function (a) { var on = a.getAttribute('data-route') === id; a.classList.toggle('active', on); if (on) { a.setAttribute('aria-current', 'page'); var nv = $('#nav'); if (nv.scrollWidth > nv.clientWidth) nv.scrollLeft = a.offsetLeft - nv.offsetLeft - 60; } else a.removeAttribute('aria-current'); });
-    if (v.getAttribute('data-r') !== id) v.innerHTML = '<div class="card card-pad muted">Memuat data…</div>';
+    if (dari !== id) { v.innerHTML = '<div class="card card-pad muted">Memuat data…</div>'; v.removeAttribute('data-r'); }
     try {
-      for (var i = 0; i < (r.need || []).length; i++) await DB.get(r.need[i]);
+      await Promise.all((r.need || []).map(function (k) { return DB.get(k); }));
       if (n !== nrender) return;
-      var t = document.createElement('section'), j = await r.view(t);
+      menu(); var t = document.createElement('section'), j = await r.view(t);
       if (n !== nrender) return;
       if (j && j.t) { $('#pageTitle').textContent = j.t; $('#pageSub').textContent = j.s || ''; document.title = j.t + ' - General Service'; }
       v.replaceChildren.apply(v, Array.prototype.slice.call(t.childNodes)); v.setAttribute('data-r', id);
     } catch (e) { console.error(e); if (n === nrender) { v.innerHTML = '<div class="card card-pad"><h4 class="section-title">Data belum bisa dimuat</h4><p>' + esc(e.message) + '</p>' + G.btn('Coba lagi', 'app.ulang', { cls: 'primary' }) + '</div>'; v.removeAttribute('data-r'); } }
-    side();
+    side(); kabar();
   };
+  // Menu yang disembunyikan di Pengaturan
+  function menu() { if (DB.peek('master')) G.$$('#nav [data-fitur]').forEach(function (e) { e.hidden = !G.fitur(e.getAttribute('data-fitur')); }); }
   // Gambar ulang tanpa kehilangan fokus kolom pencarian dan posisi gulir
   var keepT;
   G.renderKeep = function (el) {
@@ -40,7 +43,7 @@
   };
   function side() {
     var m = DB.mode();
-    $('#sideData').innerHTML = '<div class="row"><span><i class="dot' + (m === 'browser' ? '' : ' on') + '"></i>' + ({ github: 'Tersambung ke GitHub', situs: 'Mode lihat', browser: 'Tersimpan di browser ini' })[m] + '</span></div>' +
+    $('#sideData').innerHTML = '<div class="row"><span><i class="dot' + (S.putus ? ' putus' : m === 'browser' ? '' : ' on') + '"></i>' + (S.putus ? 'Internet terputus' : { github: 'Tersambung ke GitHub', situs: 'Mode lihat', browser: 'Tersimpan di browser ini' }[m]) + '</span></div>' +
       '<div class="side-user"><div class="avatar">' + esc(S.user.name.charAt(0).toUpperCase()) + '</div><div style="min-width:0"><b>' + esc(S.user.name) + '</b><div class="small">' + esc(Vault.ROLES[S.user.role].nama) + '</div></div><button type="button" class="icon-btn" data-act="app.keluar" title="Keluar" aria-label="Keluar">' + IC.out + '</button></div>';
   }
 
@@ -58,19 +61,35 @@
     clearInterval(heroT); var k = 0;
     heroT = setInterval(function () { var p = G.$$('#login .lg-photo'), d = G.$$('#login .lg-dots i'); if (!p.length) return clearInterval(heroT); k = (k + 1) % p.length; p.forEach(function (x, i) { x.classList.toggle('on', i === k); }); d.forEach(function (x, i) { x.classList.toggle('on', i === k); }); }, 7000);
   }
-  function sesi(simpan) {
-    var o = JSON.stringify({ u: S.user, k: Vault.toB64(S.key), s: S.saveKey ? Vault.toB64(S.saveKey) : null, w: S.users.filter(function (x) { return x.id === S.user.id; })[0].salt });
-    try { sessionStorage.setItem('gs:sesi', o); if (simpan) localStorage.setItem('gs:sesi', o); } catch (e) { /* tanpa penyimpanan: login ulang tiap buka */ }
+  // Data akun tidak bisa dimuat. Form akun baru tidak boleh muncul di sini, karena akunnya sebenarnya sudah ada
+  function showGagal(pesan) {
+    var el = $('#login'); el.className = 'login gagal';
+    el.innerHTML = '<div class="login-side"><div class="login-card"><div class="lc-logo">' + Brand.mark() + '</div><h2>Belum bisa dibuka</h2><p class="muted">' + esc(pesan) + '</p><button type="button" class="btn primary lg-btn" data-act="app.muatUlang"><span>Coba lagi</span></button></div></div>';
   }
-  function bacaSesi() {
-    try {
-      var o = JSON.parse(sessionStorage.getItem('gs:sesi') || localStorage.getItem('gs:sesi') || 'null'), u = o && S.users.filter(function (x) { return x.id === o.u.id; })[0];
-      // Password atau peran yang diganti di perangkat lain membuat sesi lama tidak berlaku
-      if (!u || u.salt !== o.w || u.role !== o.u.role) return null;
-      return { user: o.u, key: Vault.fromB64(o.k), saveKey: o.s ? Vault.fromB64(o.s) : null };
-    } catch (e) { return null; }
+  var SESI = 'gs:sesi', HARI30 = 30 * 864e5;
+  function akun(l, id) { return l.filter(function (x) { return x.id === id; })[0]; }
+  function tulisSesi(o, simpan) { var t = JSON.stringify(Object.assign(o, { t: Date.now() })); try { sessionStorage.setItem(SESI, t); if (simpan) localStorage.setItem(SESI, t); } catch (e) { /* tanpa penyimpanan: login ulang tiap buka */ } }
+  function sesi(simpan) { tulisSesi({ u: S.user, k: Vault.toB64(S.key), s: S.saveKey ? Vault.toB64(S.saveKey) : null, w: akun(S.users, S.user.id).salt }, simpan); }
+  function hapusSesi() { try { [sessionStorage, localStorage].forEach(function (x) { x.removeItem(SESI); }); } catch (e) { /* abaikan */ } }
+  async function bacaSesi() {
+    var o, awet; try { awet = localStorage.getItem(SESI); o = JSON.parse(sessionStorage.getItem(SESI) || awet || 'null'); } catch (e) { o = null; }
+    if (!o || !o.u) return null;
+    // Perangkat yang 30 hari tidak dipakai harus login lagi
+    if (o.t && Date.now() - o.t > HARI30) { hapusSesi(); return null; }
+    // Password atau peran yang diganti di perangkat lain membuat sesi lama tidak berlaku
+    function cocok() { var u = akun(S.users, o.u.id); return u && u.salt === o.w && u.role === o.u.role; }
+    S.key = Vault.fromB64(o.k); S.saveKey = o.s ? Vault.fromB64(o.s) : null; var sah = cocok(), ragu = false;
+    // Website perlu 1-2 menit memuat perubahan akun. Sebelum sesi ini dianggap tidak berlaku, tanya GitHub dulu
+    if (!sah && S.saveKey) { await DB.unlockToken(); try { if (DB.mode() === 'github') { S.users = JSON.parse(await DB.baca('data/users.json')); sah = cocok(); } } catch (e) { ragu = !e.code; } }
+    if (!sah) { if (!ragu) hapusSesi(); S.key = S.saveKey = null; S.token = ''; DB.reset(); return null; }
+    tulisSesi(o, !!awet); return { user: o.u, key: S.key, saveKey: S.saveKey };
   }
-  async function masukkan(r) { S.user = r.user; S.key = r.key; S.saveKey = r.saveKey; await DB.unlockToken(); clearInterval(heroT); $('#login').className = 'login hidden'; $('#login').innerHTML = ''; await G.render(); }
+  async function masukkan(r) {
+    S.user = r.user; S.key = r.key; S.saveKey = r.saveKey; await DB.unlockToken(); await DB.mulai(); clearInterval(heroT); $('#login').className = 'login hidden'; $('#login').innerHTML = '';
+    var ada = pulihIsian(); await G.render(); if (ada) G.toast('Isian yang belum disimpan sudah dikembalikan');
+    // Halaman bisa tampil dari simpanan browser, jadi periksa apakah ada yang lebih baru
+    if (DB.mode() === 'github' && Date.now() - (S.segar || 0) > 1e4) segarkan(true); else cekT = Date.now();
+  }
   function cekPw(a, b) { return a.length < Vault.PW_MIN ? 'Password minimal ' + Vault.PW_MIN + ' karakter' : a !== b ? 'Ulangi password belum sama' : ''; }
   async function bacaJson(f) { try { return DB.cekCadangan(JSON.parse(await f.text())); } catch (e) { throw new Error(e instanceof SyntaxError ? 'File ini bukan data General Service.' : e.message); } }
 
@@ -87,6 +106,7 @@
       (G.canEdit() ? sec('konversi', 'Menu dan konversi Blanko', '<form data-sub="app.pagu"><h4 class="section-title">Harga maksimal per paket</h4><p class="muted small" style="margin-top:0">Mengikuti harga satuan kontrak. Pesanan yang lebih mahal otomatis dipecah menjadi beberapa paket.</p><div class="fleet-form">' + G.mod.rapat.KAT.map(function (k, i) { var h = (s.pagu || {})[k[0]]; return G.fld(k[0] + ' (Rp per ' + k[1] + ')', G.inp('p_' + i, h ? G.nf(h) : '', { attr: 'inputmode="numeric"' })); }).join('') + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan harga maksimal</button></div></div></form>' +
         '<form data-sub="app.menu" style="margin-top:18px"><h4 class="section-title">Menu dan paketnya</h4><p class="muted small" style="margin-top:0">Paket yang otomatis terpilih saat menu dipesan. Harga satuan diisi di form reservasi.</p><div class="menu-list">' + m.menu.filter(function (x) { return x.aktif !== false; }).map(menuRow).join('') + '</div><div class="toolbar formfoot"><button class="btn primary" type="submit">Simpan menu</button>' + G.btn('Tambah menu', 'app.menuTambah') + '</div></form>') +
         sec('rapat', 'Isian tetap form reservasi', '<form data-sub="app.setRapat"><div class="fleet-form">' + G.fld('Kepada', G.inp('s_kepada', s.kepada), 'wide') + G.fld('Perihal', G.inp('s_perihal', s.perihal), 'wide') + G.fld('Ruang rapat', G.inp('s_ruang', s.ruang)) + G.fld('Kode nomor form konsumsi', G.inp('s_kode', s.kode)) + G.fld('Cost Center', G.inp('s_cc', s.cc)) + G.fld('G/L Account', G.inp('s_gl', s.gl)) + G.fld('Diproses oleh', G.inp('s_p1', (s.proses || {}).nama)) + G.fld('Jabatan', G.inp('s_j1', (s.proses || {}).jab)) + G.fld('Pemroses pengganti', G.inp('s_p2', (s.proses2 || {}).nama), '', 'Dipakai bila pemroses utama adalah pemohon') + G.fld('Jabatan pengganti', G.inp('s_j2', (s.proses2 || {}).jab)) + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>') : '') +
+      (mg ? sec('fitur', 'Menu yang ditampilkan', '<label class="cekbox"><input type="checkbox" data-chg="app.fitur" data-v="kontrak"' + (G.fitur('kontrak') ? ' checked' : '') + '> <span>Monitoring Kontrak dan Realisasi RK</span></label><p class="muted small ket2">Matikan selama data SAP belum siap. Datanya tetap tersimpan, dan nomor kontrak serta vendornya tetap dipakai di PDF. Berlaku untuk semua akun.</p>') : '') +
       (ow ? sec('gh', 'Koneksi GitHub', '<p style="margin-top:0">' + (md === 'github' ? G.badge('Tersambung', 'ok') + ' Setiap simpan langsung masuk ke repo <b>' + DB.REPO + '</b>.' : G.badge('Belum tersambung', 'warn') + ' Data masih tersimpan di browser ini saja. Pasang token agar pengguna lain melihat data yang sama.') + '</p><ol class="small steps"><li>Buka <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">pembuatan token GitHub</a>.</li><li>Repository access: <b>Only select repositories</b>, pilih <b>General-Service</b> saja.</li><li>Permissions: <b>Contents</b> = <b>Read and write</b>. Yang lain biarkan.</li><li>Tempel tokennya di bawah. Token disimpan terenkripsi dan hanya terbuka untuk akun yang boleh menyimpan data.</li></ol><form data-sub="app.token"><div class="combo"><input class="input masked" type="text" id="gh_tok" autocomplete="off" spellcheck="false" placeholder="github_pat_…" required><button class="btn primary" type="submit">' + (md === 'github' ? 'Ganti token' : 'Hubungkan') + '</button></div></form>') : '') +
       (mg ? sec('cadangan', 'Cadangan data', '<p class="muted small" style="margin-top:0">File cadangan berisi semua data tanpa enkripsi, termasuk nama dan nomor HP. Simpan di tempat yang aman.</p><div class="toolbar">' + G.btn('Unduh cadangan', 'app.cadangan', { cls: 'primary' }) + (ow ? '<label class="btn">Pulihkan dari file<input type="file" id="f_pulih" data-chg="app.pulih" accept=".json,application/json" hidden></label>' : '') + '</div>') : '');
     G.$$('details[data-sec]', v).forEach(function (d) { d.addEventListener('toggle', function () { var o = Store.load('setOpen', {}) || {}; o[d.getAttribute('data-sec')] = d.open; Store.save('setOpen', o); }); });
@@ -99,9 +119,9 @@
   G.routes.pengaturan = { t: 'Pengaturan', s: 'Akun, pengguna, dan isian tetap', need: ['master'], view: vSet };
   G.tema = function (t) { var d = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light'); };
   G.mod.app = {
-    closeDrawer: G.closeDrawer, ulang: function () { DB.reset(); return G.render(); },
+    closeDrawer: G.closeDrawer, ulang: function () { DB.reset(); return G.render(); }, muatUlang: function () { location.reload(); },
     lihat: function (el) { var i = el.parentNode.querySelector('input'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; el.classList.toggle('on', on); },
-    keluar: function () { try { sessionStorage.removeItem('gs:sesi'); localStorage.removeItem('gs:sesi'); } catch (e) { /* abaikan */ } location.reload(); },
+    keluar: function () { S.user = null; hapusSesi(); try { sessionStorage.removeItem(ISIAN); } catch (e) { /* abaikan */ } location.reload(); },
     masuk: async function () {
       $('#lgErr').textContent = ''; G.loading('Memeriksa akun…');
       try { var ing = $('#lgRemember').checked, r = await Vault.login(S.users, $('#lgUser').value, $('#lgPw').value); S.user = r.user; S.key = r.key; S.saveKey = r.saveKey; sesi(ing); await masukkan(r); } catch (e) { S.user = null; if ($('#lgErr')) $('#lgErr').textContent = e.message; else G.toast(e.message, true); } finally { G.loading(false); }
@@ -119,7 +139,7 @@
     tema: function (el) { var t = el.getAttribute('data-v'); Store.save('theme', t); G.tema(t); G.render(); },
     gantiPw: async function () {
       var a = $('#g_lama').value, b = $('#g_baru').value, er = cekPw(b, $('#g_baru2').value); if (er) return G.toast(er, true);
-      return kerja('Mengganti password…', async function () { try { await Vault.login(S.users, S.user.username, a); } catch (e) { throw new Error('Password sekarang salah'); } var ent = await Vault.makeUser(S.user.username, b, S.user.role, S.user.name, S.key, S.saveKey); await DB.saveUsers(function (l) { return l.map(function (u) { return u.id === ent.id ? ent : u; }); }); sesi(!!localStorage.getItem('gs:sesi')); }, 'Password diganti');
+      return kerja('Mengganti password…', async function () { try { await Vault.login(S.users, S.user.username, a); } catch (e) { throw new Error('Password sekarang salah'); } var ent = await Vault.makeUser(S.user.username, b, S.user.role, S.user.name, S.key, S.saveKey); await DB.saveUsers(function (l) { return l.map(function (u) { return u.id === ent.id ? ent : u; }); }); sesi(!!localStorage.getItem(SESI)); }, 'Password diganti');
     },
     uTambah: async function () {
       var n = G.val('n_nama'), u = G.val('n_user'), pw = $('#n_pw').value, r = G.val('n_role'), er = cekPw(pw, pw); if (er) return G.toast(er, true); if (/\s/.test(u)) return G.toast('Username tidak boleh memakai spasi', true);
@@ -140,6 +160,10 @@
       return kerja('Menyimpan…', function () { return DB.save({ master: function (m) { m.rapat = Object.assign({}, m.rapat, { pagu: o }); return m; } }, 'pengaturan'); }, 'Harga maksimal tersimpan');
     },
     setRapat: function () { var o = { kepada: G.val('s_kepada'), perihal: G.val('s_perihal'), ruang: G.val('s_ruang'), kode: G.val('s_kode'), cc: G.val('s_cc'), gl: G.val('s_gl'), proses: { nama: G.val('s_p1'), jab: G.val('s_j1') }, proses2: { nama: G.val('s_p2'), jab: G.val('s_j2') } }; return kerja('Menyimpan…', function () { return DB.save({ master: function (m) { m.rapat = Object.assign({}, m.rapat, o); return m; } }, 'pengaturan'); }, 'Isian tetap tersimpan'); },
+    fitur: function (el) {
+      var k = el.getAttribute('data-v'), on = el.type === 'checkbox' ? el.checked : true;
+      return kerja('Menyimpan…', function () { return DB.save({ master: function (m) { m.fitur = Object.assign({}, m.fitur); m.fitur[k] = on; return m; } }, 'pengaturan'); }, on ? 'Menu ditampilkan lagi' : 'Menu disembunyikan. Datanya tetap tersimpan.');
+    },
     token: async function () { var t = $('#gh_tok').value.trim(), baru; $('#gh_tok').value = ''; await kerja('Menghubungkan ke GitHub…', async function () { baru = await DB.setToken(t); }, 'Tersambung ke GitHub'); if (baru) G.toast('Semua data sudah terkirim ke GitHub'); },
     cadangan: async function () { if (!(await G.ask('Unduh cadangan?', 'File berisi semua data tanpa enkripsi. Simpan di tempat yang aman.', 'Unduh'))) return; return kerja('Menyiapkan cadangan…', async function () { G.download(new Blob([JSON.stringify(await DB.backup())], { type: 'application/json' }), 'Cadangan General Service ' + G.today() + '.json'); }, 'Cadangan diunduh'); },
     pulih: async function (el) {
@@ -149,11 +173,81 @@
     }
   };
 
+  // ---------- Isian form yang belum disimpan ----------
+  var FM = G.FM, ISIAN = 'gs:isian';
+  function simpanIsian() {
+    if (!S.user) return; var o = {}; Object.keys(FM).forEach(function (k) { var d = FM[k].ambil(); if (d) o[k] = d; });
+    try { if (Object.keys(o).length) sessionStorage.setItem(ISIAN, JSON.stringify({ u: S.user.id, o: o })); else sessionStorage.removeItem(ISIAN); } catch (e) { /* penyimpanan penuh atau diblokir */ }
+  }
+  function pulihIsian() {
+    try {
+      var d = JSON.parse(sessionStorage.getItem(ISIAN) || 'null'); sessionStorage.removeItem(ISIAN); if (!d || d.u !== S.user.id || !G.canEdit()) return false;
+      return Object.keys(d.o).filter(function (k) { if (FM[k]) FM[k].pasang(d.o[k]); return FM[k]; }).length > 0;
+    } catch (e) { console.warn(e); return false; }
+  }
+
+  // ---------- Data, hari, dan versi terbaru tanpa memuat ulang halaman ----------
+  var cekT = 0, sedang = false, verT = Date.now(), tglKini = G.today(), VER = root.document && document.currentScript && (document.currentScript.src.match(/\?v=(\w+)/) || [])[1], baruV = false;
+  function kabar() {
+    var a = [], ow = S.user && S.user.role === 'owner';
+    if (baruV) a.push('<div class="note ok kepala"><span>Versi baru website sudah siap. Isian yang belum disimpan tidak hilang.</span>' + G.btn('Muat ulang', 'app.muatUlang', { cls: 'sm primary' }) + '</div>');
+    if (S.mati) a.push('<div class="note warn kepala"><span>Token GitHub tidak berlaku lagi. Data masih bisa dilihat, tetapi belum bisa disimpan' + (ow ? '.' : ' sampai Owner memasang token baru.') + '</span>' + (ow ? '<a class="btn sm" href="#/pengaturan">Pasang token baru</a>' : '') + '</div>');
+    $('#kabar').innerHTML = a.join('');
+  }
+  // Ambil simpanan orang lain. Form dan tabel yang sedang diisi tidak ikut digambar ulang
+  async function segarkan(paksa) {
+    var jeda = DB.mode() === 'situs' ? 3e5 : 5e4; if (!S.user || DB.mode() === 'browser' || sedang || (!paksa && Date.now() - cekT < jeda)) return;
+    sedang = true; cekT = Date.now();
+    try { var ada = await DB.cek(); S.putus = false; if (ada) await gambarBaru(); } catch (e) { S.putus = !e.code; if (e.mati) await gambarBaru(); console.warn(e.message); } finally { sedang = false; if (S.user) { side(); kabar(); } }
+  }
+  function terbuka() { return ['#drawer.open', '#modal:not(.hidden)', '#viewer:not(.hidden)', '#loading:not(.hidden)'].some(function (q) { return $(q); }); }
+  async function gambarBaru() {
+    var id = G.route(), v = $('#view'), a = document.activeElement; if (terbuka() || G.adaDraf() || v.getAttribute('data-r') !== id) return;
+    if (FM[id] && (FM[id].ambil() || v.contains(a))) return FM[id].segar();
+    if (id !== 'pengaturan') G.renderKeep(a && v.contains(a) && a.id ? a : null);
+  }
+  function hariBaru() {
+    var k = G.today(), l = tglKini; if (k === l) return; tglKini = k; Object.keys(FM).forEach(function (f) { FM[f].hari(l, k); });
+    if (!terbuka() && !G.adaDraf() && G.route() !== 'pengaturan') G.renderKeep(document.activeElement);
+  }
+  // Tab yang dibiarkan terbuka berhari-hari tetap memakai kode lama. Bandingkan dengan yang sedang tayang
+  async function cekVersi() {
+    if (!VER || baruV || Date.now() - verT < 6e5) return; verT = Date.now();
+    try { var r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }), m = r.ok && (await r.text()).match(/js\/app\.js\?v=(\w+)/); if (m && m[1] !== VER) { baruV = true; kabar(); } } catch (e) { /* dicoba lagi nanti */ }
+  }
+  function detak() { if (!S.user) return; hariBaru(); segarkan(); cekVersi(); }
+
   // ---------- Kejadian: data-act (klik), data-chg (ubah), data-inp (ketik), data-sub (kirim form) ----------
   function kirim(name, el, ev) {
     var p = name.split('.'), f = G.mod[p[0]] && G.mod[p[0]][p[1]]; if (!f) return console.error('Aksi tidak dikenal: ' + name);
     try { var r = f(el, ev); if (r && r.catch) r.catch(function (e) { console.error(e); G.loading(false); G.toast(e.message, true); }); return r; } catch (e) { console.error(e); G.toast(e.message, true); }
   }
+  /*
+   * Klik pertama sesudah mengetik. Begitu tombol ditekan, kolom yang baru diisi dihitung dulu dan halamannya bisa
+   * bergeser atau digambar ulang, lalu browser menganggap tombolnya batal diklik. Klik itu diteruskan ke tombol yang
+   * ditekan tadi. Kolom yang ikut digambar ulang mendapat fokusnya lagi.
+   */
+  var tekan = null;
+  function kunciEl(b) { var w = b.closest('[data-ri],[data-bi]'); return [b.tagName, b.id, b.type, b.form && b.form.id, w && (w.getAttribute('data-ri') || 'b' + w.getAttribute('data-bi'))].concat(['data-act', 'data-id', 'data-v', 'data-k', 'data-chg'].map(function (a) { return b.getAttribute(a); })).join('|'); }
+  function posisi(b) { var r = b.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); }
+  function teruskan(t) {
+    tekan = null; var b = t.b, ganti = !b.isConnected; if (ganti) b = G.$$(b.tagName).filter(function (x) { return kunciEl(x) === t.k; })[0];
+    if (!b || b.disabled || (!ganti && posisi(b) === t.p)) return false;
+    if (/^(BUTTON|A)$/.test(b.tagName)) b.click(); else b.focus(); return true;
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target.closest('button, a[href], input, select, textarea'), a = document.activeElement;
+    tekan = b && b !== a && e.isPrimary && e.button === 0 && a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) ? { b: b, k: kunciEl(b), p: posisi(b), x: e.clientX, y: e.clientY } : null;
+  }, true);
+  ['pointercancel', 'contextmenu'].forEach(function (n) { document.addEventListener(n, function () { tekan = null; }, true); });
+  function dekat(e, t) { return Math.abs(e.clientX - t.x) < 12 && Math.abs(e.clientY - t.y) < 12; }
+  // Tombol yang digambar ulang tidak menerima kejadian klik sama sekali, jadi diperiksa saat jari atau tetikus diangkat
+  document.addEventListener('pointerup', function (e) { var t = tekan; if (!t) return; if (dekat(e, t)) setTimeout(function () { if (tekan === t) teruskan(t); }, e.pointerType === 'mouse' ? 0 : 400); else tekan = null; }, true);
+  document.addEventListener('click', function (e) {
+    var t = tekan; if (!t || !e.isTrusted) return;
+    if (t.b.contains(e.target) || !dekat(e, t)) { tekan = null; return; }
+    if (teruskan(t)) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
   document.addEventListener('click', function (e) { var a = e.target.closest('[data-act]'); if (a && a.getAttribute('data-act') && !a.disabled) kirim(a.getAttribute('data-act'), a, e); else if (e.target.id === 'scrim') G.closeDrawer(); });
   document.addEventListener('change', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-chg'); if (c) kirim(c, e.target, e); });
   document.addEventListener('input', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-inp'); if (c) kirim(c, e.target, e); });
@@ -168,18 +262,16 @@
   });
   root.addEventListener('hashchange', function () { G.closeDrawer(); root.scrollTo(0, 0); G.render(); });
   root.addEventListener('beforeunload', function (e) { if (G.adaDraf()) e.preventDefault(); });
-  // Data terbaru saat kembali ke tab ini. Form yang sedang diisi tidak ikut digambar ulang.
-  var lastSync = Date.now();
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden || !S.user || DB.mode() !== 'github' || Date.now() - lastSync < 60000) return;
-    lastSync = Date.now(); DB.sync().then(function () { if (!/^(krp|rapat|babat|cs|layanan|pengaturan)$/.test(G.route()) && !G.adaDraf() && !$('#drawer').classList.contains('open')) G.render(); }).catch(function (e) { console.warn(e); });
-  });
+  root.addEventListener('pagehide', simpanIsian);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) simpanIsian(); else detak(); });
+  setInterval(function () { if (!document.hidden) detak(); }, 60000);
 
   G.start = async function () {
     G.tema(Store.load('theme', 'light'));
     try {
       if (!(root.crypto && crypto.subtle) || !root.CompressionStream) throw new Error('Browser ini terlalu lama. Pakai Chrome, Edge, atau Safari versi terbaru.');
-      await DB.boot(); var s = bacaSesi(); if (s) await masukkan(s); else showLogin();
-    } catch (e) { console.error(e); showLogin(e.message); }
+      await DB.boot(); var s = await bacaSesi(); if (s) await masukkan(s); else showLogin();
+    } catch (e) { console.error(e); showGagal(e.message); }
   };
+  G.start();
 })(typeof self !== 'undefined' ? self : this);
