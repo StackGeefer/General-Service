@@ -15,7 +15,7 @@
   function baris(o) {
     return '<button type="button" class="ag" data-act="' + o.act + '"' + (o.id ? ' data-id="' + esc(o.id) + '"' : '') + ' data-v="' + esc(o.v || '') + '"><span class="ag-j">' + jam(o.j) + '</span><span class="ag-i"><b>' + esc(o.judul) + '</b><small>' + esc(o.ket) + '</small></span>' + (o.tanda || '') + '</button>';
   }
-  function dKrp(r) { return { t: r.tgl, j: r.jam, judul: r.sebut, ket: gab([r.rute, r.driver, r.unit, (r.nopol || '').replace(/ /g, '\u00a0')]), tanda: r.status === 'Selesai' ? G.badge('Selesai', 'ok') : r.driver ? '' : G.badge('Belum ada driver', 'warn'), act: 'krp.keHari', v: r.tgl }; }
+  function dKrp(r) { var z = G.mod.krp.akhir(r); return { t: r.tgl, j: r.jam, judul: r.sebut, ket: gab([r.rute, z > r.tgl ? 'sampai ' + G.fmtShort(z) : '', r.driver, r.unit, (r.nopol || '').replace(/ /g, '\u00a0')]), tanda: r.status === 'Selesai' ? G.badge('Selesai', 'ok') : r.driver ? '' : G.badge('Belum ada driver', 'warn'), act: 'krp.keHari', v: r.tgl }; }
   function dRapat(r) { return { t: r.tgl, j: r.jam1, judul: r.judul, ket: gab([r.jam2 ? 'sampai ' + jam(r.jam2) : '', r.ruang, r.peserta ? r.peserta + (/^\d+$/.test(r.peserta) ? ' orang' : '') : '', r.pemohon]), tanda: r.status === 'Selesai' ? G.badge('Selesai', 'ok') : '', act: 'rapat.buka', id: r.id }; }
   function dKerja(c, r) { var d = c.rinci(r); return { t: r.tgl, j: r.jam, judul: c.kepala(r), ket: gab([d.slice(0, 2).join('; ') + (d.length > 2 ? '; dan ' + (d.length - 2) + ' lainnya' : ''), r.user]), tanda: r.status === 'Selesai' ? G.badge('Selesai', 'ok') : '', act: 'rsv.bukaDari', id: r.id, v: c.id }; }
   function perJam(a, b) { return (a.j || '99').localeCompare(b.j || '99'); }
@@ -26,9 +26,9 @@
   // Tulisan tombol yang dipendekkan di HP
   function dua(l, kcl) { return '<span class="lbr">' + l + '</span><span class="kcl">' + kcl + '</span>'; }
   function jadwal(t, l) {
-    var nm = B.h ? 'besok' : 'hari ini', cp = dua('Copy ' + (B.h ? 'Besok' : 'Hari Ini'), 'Copy'), k = G.mod.krp.hari(t).map(dKrp), r = G.mod.rapat.hari(t).map(dRapat), ada = l.filter(function (c) { return c.hari(t).length; }), tdk = l.filter(function (c) { return ada.indexOf(c) < 0; });
+    var nm = B.h ? 'besok' : 'hari ini', cp = dua('Copy ' + (B.h ? 'Besok' : 'Hari Ini'), 'Copy'), n = G.mod.krp.hari(t).length, k = G.mod.krp.hari(t).map(dKrp).concat(G.mod.krp.jalan(t).map(function (x) { return Object.assign(dKrp(x), { j: '', tanda: G.badge('Masih dipakai', 'ro') }); })), r = G.mod.rapat.hari(t).map(dRapat), ada = l.filter(function (c) { return c.hari(t).length; }), tdk = l.filter(function (c) { return ada.indexOf(c) < 0; });
     // Layanan yang ada pekerjaannya punya bagian sendiri. Yang lain cukup tombol untuk membuat reservasi
-    return bagian('Kendaraan KRP', k, (k.length ? G.btn(cp, 'beranda.copyKrp', { cls: 'sm success', v: t }) : '') + tambah(dua('Request baru', '+ Baru'), '#/krp', 'primary'), 'Belum ada request kendaraan ' + nm + '.') + bagian('Rapat', r, tambah(dua('Reservasi baru', '+ Baru'), '#/rapat', 'primary'), 'Belum ada rapat ' + nm + '.') +
+    return bagian('Kendaraan KRP', k, (n ? G.btn(cp, 'beranda.copyKrp', { cls: 'sm success', v: t }) : '') + tambah(dua('Request baru', '+ Baru'), '#/krp', 'primary'), 'Belum ada request kendaraan ' + nm + '.') + bagian('Rapat', r, tambah(dua('Reservasi baru', '+ Baru'), '#/rapat', 'primary'), 'Belum ada rapat ' + nm + '.') +
       ada.map(function (c) { return bagian(c.nama, c.hari(t).map(function (x) { return dKerja(c, x); }), G.btn(cp, 'rsv.copyDari', { cls: 'sm success', v: c.id + '|' + t }) + tambah(dua('Reservasi baru', '+ Baru'), '#/' + c.id, 'primary')); }).join('') +
       (tdk.length ? bagian(ada.length ? 'Layanan lain' : 'Pekerjaan', [], tdk.map(function (c) { return tambah(esc(c.nama), '#/' + c.id); }).join(''), 'Belum ada ' + (ada.length ? 'reservasi ' + tdk.map(function (c) { return c.nama; }).join(' dan ') : 'pekerjaan layanan, cleaning, atau babat') + ' ' + nm + '.') : '');
   }
@@ -44,16 +44,17 @@
   function perlu(l) {
     var a = [], t = G.today(), ed = G.canEdit(), k = G.mod.krp.lewat(), r = G.mod.rapat.lewat(), m = DB.peek('master') || {}, gawat = G.mod.rdp.terbuka().filter(function (z) { return z.prio === 'Mendesak'; }).slice(0, 3), s;
     function x(judul, ket, tombol, cls) { a.push('<li class="' + (cls || 'warn') + '"><div><b>' + esc(judul) + '</b>' + (ket ? '<small>' + esc(ket) + '</small>' : '') + '</div><span class="fleet-acts">' + tombol + '</span></li>'); }
+    function tab(j) { return Object.keys(G.mod.rdp.jenis).filter(function (k) { return G.mod.rdp.jenis[k] === j; })[0]; }
     function lihat(act, v) { return G.btn('Lihat', act, { cls: 'sm', v: v }); }
     // Token GitHub hampir habis: sesudahnya tidak ada yang bisa menyimpan
     if (G.S.user.role === 'owner' && DB.mode() === 'github' && m.tokenExp) { s = G.diffDays(t, m.tokenExp); if (s <= 14) x(s < 0 ? 'Token GitHub tercatat sudah berakhir' : 'Token GitHub berakhir ' + (s ? 'dalam ' + s + ' hari' : 'hari ini'), 'Berlaku sampai ' + G.fmtDate(m.tokenExp) + '. Sesudah itu data tidak bisa disimpan.', G.btn('Ganti token', 'app.keSet', { cls: 'sm primary', v: 'gh' }), 'bad'); }
     G.mod.krp.nanti(t, G.addDays(t, 1)).filter(function (z) { return !z.driver; }).slice(0, 3).forEach(function (z) { x('KRP ' + kapan(z.tgl) + ' pukul ' + jam(z.jam) + ' belum ada driver', gab([z.sebut, z.rute]), ed ? G.btn('Isi driver', 'krp.ubahData', { cls: 'sm', id: z.id }) : ''); });
-    gawat.forEach(function (z) { x('Perbaikan ' + z.jenis + ' mendesak', gab([z.lokasi, z.keluhan]), lihat('rdp.keKerja', z.jenis === 'AC' ? 'ac' : 'listrik'), 'bad'); });
+    gawat.forEach(function (z) { x('Perbaikan ' + z.jenis + ' mendesak', gab([z.lokasi, z.keluhan]), lihat('rdp.keKerja', tab(z.jenis)), 'bad'); });
     if (k.length) x(k.length + ' request KRP sudah lewat', 'Masih Terjadwal. Tandai selesai supaya rekapnya benar.', lihat('krp.lihatLewat') + (ed ? G.btn('Tandai selesai', 'krp.selesaiLewat', { cls: 'sm primary' }) : ''));
     if (r.length) x(r.length + ' rapat sudah lewat', 'Masih Diajukan. ' + r.slice(0, 2).map(function (z) { return z.judul; }).join(', ') + (r.length > 2 ? ', dan lainnya' : ''), lihat('rapat.lihatLewat') + (ed ? G.btn('Tandai selesai', 'rapat.selesaiLewat', { cls: 'sm primary' }) : ''));
     l.forEach(function (c) { var z = c.lewat(); if (z.length) x(z.length + ' reservasi ' + c.nama + ' lewat jadwal', 'Paling lama ' + c.kepala(z[0]) + ', ' + G.fmtShort(z[0].tgl), lihat('rsv.lihatDari', c.id + '|lewat')); });
     G.mod.rapat.semua().filter(function (z) { return z.status === 'Diajukan' && z.tgl >= t && z.tgl <= G.addDays(t, 7) && z.riil.length && !z.blanko.length; }).slice(0, 3).forEach(function (z) { x('Blanko belum dibuat', z.judul + ', ' + kapan(z.tgl), G.btn('Buka', 'rapat.buka', { cls: 'sm', id: z.id })); });
-    ['AC', 'Listrik'].forEach(function (j) { var z = G.mod.rdp.terbuka().filter(function (w) { return w.jenis === j && gawat.indexOf(w) < 0; }).sort(function (p, q) { return p.tgl.localeCompare(q.tgl); }), h; if (!z.length) return; h = G.diffDays(z[0].tgl, t); x(z.length + ' perbaikan ' + j + ' belum selesai', 'Paling lama ' + z[0].lokasi + (h > 0 ? ', sudah ' + h + ' hari' : ''), lihat('rdp.keKerja', j === 'AC' ? 'ac' : 'listrik')); });
+    Object.keys(G.mod.rdp.jenis).map(function (k) { return G.mod.rdp.jenis[k]; }).forEach(function (j) { var z = G.mod.rdp.terbuka().filter(function (w) { return w.jenis === j && gawat.indexOf(w) < 0; }).sort(function (p, q) { return p.tgl.localeCompare(q.tgl); }), h; if (!z.length) return; h = G.diffDays(z[0].tgl, t); x(z.length + ' perbaikan ' + j + ' belum selesai', 'Paling lama ' + z[0].lokasi + (h > 0 ? ', sudah ' + h + ' hari' : ''), lihat('rdp.keKerja', tab(j))); });
     l.forEach(function (c) { var z = c.foto(); if (z.length) x('Foto ' + z.length + ' pekerjaan ' + c.nama + ' belum lengkap', 'Dibutuhkan untuk SA', lihat('rsv.lihatDari', c.id + '|foto'), 'info'); });
     return { n: a.length, h: '<div class="card card-pad" id="bPerlu"><h4 class="section-title">Perlu ditindaklanjuti' + (a.length ? ' (' + a.length + ')' : '') + '</h4>' + (a.length ? '<ul class="tugas">' + a.join('') + '</ul>' : '<div class="note ok">Semua beres. Tidak ada yang tertunda.</div>') + '</div>' };
   }
@@ -72,7 +73,7 @@
   function ringkas(l) {
     var b = G.today().slice(0, 7), p = G.blnTambah(b, -1), a;
     function jml(z) { return [b, p].map(function (m) { return z.filter(function (r) { return r.status !== 'Batal' && (r.tgl || '').slice(0, 7) === m; }).length; }); }
-    a = [['Perjalanan KRP', jml(G.mod.krp.nanti(p + '-01', b + '-31')), '#/krp-riwayat'], ['Rapat', jml(G.mod.rapat.semua()), '#/rapat-riwayat']].concat(l.map(function (c) { return [c.nama, jml(c.semua()), '#/pelayanan-riwayat/' + c.id]; }), [['Perbaikan AC dan listrik', jml(G.mod.rdp.kerja()), '#/rdp']]);
+    a = [['Perjalanan KRP', jml(G.mod.krp.nanti(p + '-01', b + '-31')), '#/krp-riwayat'], ['Rapat', jml(G.mod.rapat.semua()), '#/rapat-riwayat']].concat(l.map(function (c) { return [c.nama, jml(c.semua()), '#/pelayanan-riwayat/' + c.id]; }), [['Perbaikan AC, listrik, sipil', jml(G.mod.rdp.kerja()), '#/rdp']]);
     return '<div class="card card-pad ber-r"><h4 class="section-title">Ringkasan</h4><table class="banding"><thead><tr><th>Kegiatan</th><th>' + esc(G.monthName(b).split(' ')[0]) + '</th><th>' + esc(G.monthName(p).split(' ')[0]) + '</th></tr></thead><tbody>' + a.map(function (x) { return '<tr><th scope="row"><a href="' + x[2] + '">' + esc(x[0]) + '</a></th><td>' + G.nf(x[1][0]) + '</td><td>' + G.nf(x[1][1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
 
@@ -80,9 +81,9 @@
     if (!G.fitur('beranda')) { location.replace('#/krp'); return; }
     var l = G.rsv.layanan(), t = G.today(), b = G.addDays(t, 1);
     await Promise.all([G.mod.krp.muat(), G.mod.rapat.muat(), G.mod.rdp.muatKerja()].concat(l.map(function (c) { return c.muat(); })));
-    var k = G.mod.krp.hari(t), r = G.mod.rapat.hari(t), w = l.map(function (c) { return [c.nama, c.hari(t).length]; }).filter(function (x) { return x[1]; }), p = perlu(l), td = k.filter(function (x) { return !x.driver; }).length;
-    function n(h) { return G.mod.krp.hari(h).length + G.mod.rapat.hari(h).length + l.reduce(function (s, c) { return s + c.hari(h).length; }, 0); }
-    v.innerHTML = '<div class="kpis empat">' + G.kpi('KRP hari ini', k.length, td ? td + ' belum ada driver' : k.length ? 'semua ada driver' : 'belum ada request', 'krp.keHari', t) + G.kpi('Rapat hari ini', r.length, r.length ? 'mulai ' + (jam(r[0].jam1) || '-') : 'belum ada rapat', 'beranda.ke', '#/rapat') +
+    var k = G.mod.krp.hari(t), jl = G.mod.krp.jalan(t).length, r = G.mod.rapat.hari(t), w = l.map(function (c) { return [c.nama, c.hari(t).length]; }).filter(function (x) { return x[1]; }), p = perlu(l), td = k.filter(function (x) { return !x.driver; }).length;
+    function n(h) { return G.mod.krp.hari(h).length + G.mod.krp.jalan(h).length + G.mod.rapat.hari(h).length + l.reduce(function (s, c) { return s + c.hari(h).length; }, 0); }
+    v.innerHTML = '<div class="kpis empat">' + G.kpi('KRP hari ini', k.length, (td ? td + ' belum ada driver' : k.length ? 'semua ada driver' : 'belum ada request') + (jl ? ', ' + jl + ' masih dipakai' : ''), 'krp.keHari', t) + G.kpi('Rapat hari ini', r.length, r.length ? 'mulai ' + (jam(r[0].jam1) || '-') : 'belum ada rapat', 'beranda.ke', '#/rapat') +
       G.kpi('Pekerjaan hari ini', w.reduce(function (s, x) { return s + x[1]; }, 0), w.map(function (x) { return x[0] + ' ' + x[1]; }).join(', ') || 'belum ada pekerjaan', 'beranda.ke', '#/pelayanan-riwayat') + G.kpi('Perlu ditindaklanjuti', p.n, p.n ? 'lihat daftarnya' : 'semua beres', 'beranda.ke', '#bPerlu') + '</div>' +
       '<div class="fleet-grid ber"><div class="fleet-side"><div class="card card-pad"><div class="kepala"><b class="ag-h">' + esc(G.fmtHari(B.h ? b : t)) + '</b>' + G.chips([['0', 'Hari ini', n(t)], ['1', 'Besok', n(b)]], String(B.h), 'beranda.hari') + '</div>' + jadwal(B.h ? b : t, l) + '</div>' + ringkas(l) + '</div><div class="fleet-side">' + p.h + depan(l) + aman() + '</div></div>';
     return { t: 'Beranda', s: G.fmtHari(t) };

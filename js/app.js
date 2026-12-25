@@ -107,7 +107,7 @@
   async function unduhCadangan(ket) { G.download(new Blob([JSON.stringify(await DB.backup())], { type: 'application/json' }), 'Cadangan General Service ' + G.today() + ket + '.json'); }
   // Isi file cadangan dalam kata-kata, mis. "12 request KRP, 398 reservasi rapat, 603 rumah"
   function isiCadangan(o) {
-    return [[/^krp-/, 'request KRP'], [/^rapat-/, 'reservasi rapat'], [/^reservasi-/, 'reservasi pekerjaan'], [/^kerja-/, 'perbaikan AC dan listrik'], [/^rdp$/, 'rumah'], [/^ac$/, 'unit AC'], [/^unit$/, 'kendaraan']].map(function (x) {
+    return [[/^krp-/, 'request KRP'], [/^rapat-/, 'reservasi rapat'], [/^reservasi-/, 'reservasi pekerjaan'], [/^kerja-/, 'perbaikan'], [/^rdp$/, 'rumah'], [/^ac$/, 'unit AC'], [/^unit$/, 'kendaraan']].map(function (x) {
       return [Object.keys(o.files).reduce(function (a, k) { return a + (x[0].test(k) ? o.files[k].length : 0); }, 0), x[1]];
     }).concat([[(o.files.master.pekerja || []).length, 'pekerja']]).filter(function (x) { return x[0]; }).map(function (x) { return G.nf(x[0]) + ' ' + x[1]; }).join(', ') || 'pengaturan saja';
   }
