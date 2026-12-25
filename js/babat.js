@@ -149,7 +149,7 @@
           var ub = D.o[x.id + '|' + i] != null;
           return ed ? '<input class="input sm num' + (ub ? ' ubah' : '') + '" inputmode="decimal" list="bb_isi" value="' + (n ? G.nf(n) : '') + '" placeholder="' + ['I', 'II', 'III', 'IV'][i] + '" data-chg="babat.isi" data-id="' + esc(x.id) + '" data-m="' + i + '" aria-label="' + esc(x.n) + ', minggu ' + (i + 1) + '">' : '<span class="num">' + (n ? G.nf(n) : '-') + '</span>';
         }).join('') + '</div>', '<b data-jml="' + esc(x.id) + '">' + G.nf(jml(v)) + '</b>'] };
-      }), 'Tidak ada lokasi yang cocok') + (l.length > S.n ? '<div class="toolbar formfoot" style="justify-content:center">' + G.btn('Tampilkan lebih banyak (' + (l.length - S.n) + ' lagi)', 'babat.lagi') + '</div>' : '') + G.nonaktif('Lokasi nonaktif', lok().filter(function (x) { return x.aktif === false; }).map(function (x) { return { id: x.id, n: [x.n, x.s || x.g].filter(Boolean).join(', ') }; }), 'babat.lokNon') + '<datalist id="bb_isi"></datalist>';
+      }), 'Tidak ada lokasi yang cocok') + (l.length > S.n ? '<div class="center" style="padding:14px">' + G.btn('Tampilkan lebih banyak (' + (l.length - S.n) + ' lagi)', 'babat.lagi') + '</div>' : '') + G.nonaktif('Lokasi nonaktif', lok().filter(function (x) { return x.aktif === false; }).map(function (x) { return { id: x.id, n: [x.n, x.s || x.g].filter(Boolean).join(', ') }; }), 'babat.lokNon') + '<datalist id="bb_isi"></datalist>';
   }
   function formL(l) {
     var b = !l; l = l || { a: S.a, g: '', s: '', n: '', l: 0 };

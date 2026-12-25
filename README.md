@@ -9,7 +9,7 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | Beranda | Jadwal hari ini dan besok, yang perlu ditindaklanjuti, 7 hari ke depan, ringkasan bulan ini dan bulan lalu, serta pengingat keamanan data untuk Owner |
 | Kendaraan KRP | Request per tanggal atau lebih dari sehari, tombol **Copy Hari Ini**, peringatan unit rusak, bentrok, dan SIM habis |
 | Riwayat KRP | Daftar dan rekap per bulan atau setahun menurut fungsi, tujuan, kendaraan, dan driver, lengkap ke Excel |
-| Data Kendaraan | Kondisi unit, mobil pengganti, driver |
+| Data Kendaraan | Kondisi unit, mobil pengganti, dan driver. **Perbarui dari Excel** membaca file kondisi kendaraan dari vendor dan data driver My Trucking |
 | Reservasi Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko sesuai harga maksimal kontrak, dua PDF, pengingat ketentuan SE |
 | Daftar RDP | Data rumah, unit AC per rumah atau kantor, request perbaikan AC, listrik, dan sipil |
 | Layanan Service | Reservasi pantry, event, LPG rumah dinas, perlengkapan, kirim surat, karangan bunga, mess, dan mobilisasi |
@@ -29,6 +29,14 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Request KRP dan rapat yang tanggalnya sudah lewat bisa ditandai selesai sekaligus. Reservasi pekerjaan ditandai satu per satu, karena volume nyatanya perlu diisi.
 - Owner diingatkan bila baru ada satu akun yang bisa mengelola, cadangan sudah lebih dari 30 hari, atau token GitHub berakhir dalam 14 hari. Tanggal token diisi sendiri di Pengaturan > Koneksi GitHub, karena GitHub tidak memberitahukannya ke website.
 - Beranda bisa dimatikan di Pengaturan > Menu yang ditampilkan. Halaman pertama lalu kembali ke Kendaraan KRP.
+
+## Perbarui dari Excel
+
+- Dipakai di Data Pekerja dan Data Kendaraan, isinya di `js/impor.js`. Perubahannya ditinjau dulu, dan hanya yang dicentang yang disimpan. Tidak ada yang dihapus: yang tidak ada di file bisa dinonaktifkan dengan mencentangnya.
+- Kolom dikenali dari judulnya. Hasil Export Excel dari halaman yang sama bisa diubah lalu dipakai lagi.
+- File kondisi kendaraan boleh berisi banyak sheet. Yang dibaca sheet dengan tanggal terbaru di namanya, mis. "24 Desember 2026".
+- Nama driver yang disingkat atau beda ejaan dicocokkan dengan driver tetap unit itu dulu, lalu dengan semua driver. Kalau ada dua yang sama mirip, namanya ditulis apa adanya sebagai driver baru.
+- Kolom yang kosong di file berarti tidak diketahui, jadi isian di web dipertahankan.
 
 ## Reservasi pekerjaan
 
@@ -87,4 +95,4 @@ Sebelum token dipasang, data hanya tersimpan di browser yang dipakai.
 
 ## Kode
 
-HTML, CSS, dan JavaScript biasa tanpa proses build. `js/db.js` mengatur baca dan simpan, `js/vault.js` enkripsi dan akun, `js/krp.js`, `js/rapat.js`, `js/rdp.js`, `js/reservasi.js`, `js/layanan.js`, `js/cs.js`, `js/babat.js`, `js/kontrak.js`, `js/data.js` tiap menu, `js/xlsx.js` pembaca Excel, `js/cetak.js` PDF dan Excel. Setelah mengubah CSS atau JS, naikkan angka `?v=` di `index.html`.
+HTML, CSS, dan JavaScript biasa tanpa proses build. `js/db.js` mengatur baca dan simpan, `js/vault.js` enkripsi dan akun, `js/krp.js`, `js/rapat.js`, `js/rdp.js`, `js/reservasi.js`, `js/layanan.js`, `js/cs.js`, `js/babat.js`, `js/kontrak.js`, `js/data.js` tiap menu, `js/xlsx.js` pembaca Excel, `js/impor.js` Perbarui dari Excel, `js/cetak.js` PDF dan Excel. Setelah mengubah CSS atau JS, naikkan angka `?v=` di `index.html`.
