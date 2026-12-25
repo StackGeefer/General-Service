@@ -44,8 +44,8 @@
     var h = opts.map(function (o) { return o && o.g ? '<optgroup label="' + esc(o.g) + '">' + o.o.map(one).join('') + '</optgroup>' : one(o); }).join('');
     return (!found && cur ? '<option value="' + esc(cur) + '" selected>' + esc(cur) + '</option>' : '') + h;
   };
-  G.sel = function (id, opts, cur, chg, cls) { return '<select class="select ' + (cls || '') + '" id="' + id + '"' + (chg ? ' data-chg="' + chg + '"' : '') + '>' + G.opts(opts, cur) + '</select>'; };
-  G.filt = function (id, all, opts, cur, chg) { return G.sel(id, [['', all]].concat(opts), cur, chg, cur ? 'on' : ''); };
+  G.sel = function (id, opts, cur, chg, cls, aria) { return '<select class="select ' + (cls || '') + '" id="' + id + '"' + (aria ? ' aria-label="' + esc(aria) + '"' : '') + (chg ? ' data-chg="' + chg + '"' : '') + '>' + G.opts(opts, cur) + '</select>'; };
+  G.filt = function (id, all, opts, cur, chg) { return G.sel(id, [['', all]].concat(opts), cur, chg, cur ? 'on' : '', 'Saring ' + all.replace(/^Semua /, '')); };
   G.val = function (id) { var e = document.getElementById(id); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : ''; };
   G.btn = function (label, act, o) { o = o || {}; return '<button type="button" class="btn ' + (o.cls || '') + '" data-act="' + act + '"' + (o.id ? ' data-id="' + esc(o.id) + '"' : '') + (o.v != null ? ' data-v="' + esc(o.v) + '"' : '') + (o.title ? ' title="' + esc(o.title) + '"' : '') + (o.dis ? ' disabled' : '') + '>' + (o.ico || '') + label + '</button>'; };
   G.kpi = function (k, v, s, act, val, on) {
@@ -56,11 +56,15 @@
   };
   G.nol = '<span class="nol">-</span>'; // sel tanpa isi, di HP barisnya tidak ditampilkan
   G.badge = function (t, c) { return '<span class="badge ' + (c || '') + '">' + esc(t) + '</span>'; };
+  // Yang dinonaktifkan tidak dihapus. Daftar ini tempat memunculkannya lagi. l: [{ id, n }]
+  G.nonaktif = function (judul, l, act) {
+    return l.length ? '<details class="card set-sec"><summary><span class="set-t">' + judul + ' (' + l.length + ')</span><span class="set-chev" aria-hidden="true"></span></summary><div class="set-body"><ul class="lst">' + l.map(function (x) { return '<li><span>' + esc(x.n) + '</span>' + (G.canEdit() ? G.btn('Aktifkan lagi', act, { cls: 'sm', id: x.id }) : '') + '</li>'; }).join('') + '</ul></div></details>' : '';
+  };
   G.empty = function (t, s) { return '<div class="empty"><h3>' + esc(t) + '</h3><p>' + esc(s || '') + '</p></div>'; };
   // rows: { c: [isi sel] } atau { grup: judul kelompok }. kaki: baris jumlah di bawah tabel, tiap baris = daftar isi sel
   G.table = function (heads, rows, kosong, kaki) {
     function sel(c, i) { return '<td' + (/^#/.test(heads[i]) ? ' class="num"' : '') + ' data-l="' + esc(heads[i].replace(/^#/, '')) + '">' + c + '</td>'; }
-    return '<div class="table-wrap"><table class="grid fleet-table stack"><thead><tr>' + heads.map(function (h) { return '<th' + (/^#/.test(h) ? ' class="num"' : '') + '>' + esc(h.replace(/^#/, '')) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+    return '<div class="table-wrap"><table class="grid fleet-table stack"><thead><tr>' + heads.map(function (h) { return '<th' + (/^#/.test(h) ? ' class="num"' : '') + '>' + (h ? esc(h.replace(/^#/, '')) : '<span class="sr">Tombol</span>') + '</th>'; }).join('') + '</tr></thead><tbody>' +
       (rows.length ? rows.map(function (r) {
         if (r.grup) return '<tr class="grup"><td colspan="' + heads.length + '"><div>' + r.grup + '</div></td></tr>';
         return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.act ? ' tabindex="0" data-act="' + r.act + '" data-id="' + esc(r.id) + '"' : '') + '>' + r.c.map(sel).join('') + '</tr>';
@@ -258,6 +262,36 @@
   // ---------- Menu yang bisa disembunyikan ----------
   // Pilihannya disimpan di master.fitur dan berlaku untuk semua akun. Datanya tidak ikut disembunyikan dari modul lain
   G.fitur = function (k) { var f = (DB.peek('master') || {}).fitur || {}; return f[k] != null ? !!f[k] : k === 'beranda'; };
+
+  // ---------- Pengaturan per masa berlaku ----------
+  /*
+   * Harga, volume, GL, WBS, kontrak, dan penanda tangan berganti bersama kontrak atau tahun anggaran.
+   * master[x] = isian paling awal, master[x].ver = [{ mulai: 'YYYY-MM', ...isian sejak bulan itu }].
+   * Rekap dan surat memakai isian yang berlaku di bulannya, jadi bulan lama tidak berubah saat isian baru dimasukkan.
+   */
+  function versi(o, bln) { return (o.ver || []).filter(function (v) { return v.mulai <= bln; }).sort(function (a, b) { return a.mulai < b.mulai ? 1 : -1; })[0]; }
+  G.atur = function (x, bln) { var o = (DB.peek('master') || {})[x] || {}, v = versi(o, bln || G.today().slice(0, 7)); return v ? Object.assign({}, o, v) : o; };
+  // Isian baru berlaku mulai bulan bln. lama = true: isian yang dipakai bulan sebelumnya ikut diperbaiki
+  G.simpanAtur = function (x, bln, isi, lama) {
+    function nol(z) { return JSON.parse(JSON.stringify(z, function (k, y) { return y === 0 ? '' : y; })); }
+    return function (m) {
+      var o = Object.assign({}, m[x]), v = versi(o, bln), p = versi(o, G.blnTambah(bln, -1)), z = {}, ks = Object.keys(isi);
+      function ganti(y) { if (y) o.ver = o.ver.map(function (w) { return w === y ? Object.assign({}, w, isi) : w; }); else Object.assign(o, isi); }
+      ks.forEach(function (k) { z[k] = v && v[k] != null ? v[k] : o[k]; });
+      if (lama) { ganti(v); if (p !== v) ganti(p); }
+      else if (G.samaIsi(nol(z), nol(isi))) return m;
+      else if (v ? v.mulai === bln : !ks.some(function (k) { return o[k] != null; })) ganti(v);
+      else o.ver = (o.ver || []).concat([Object.assign({ mulai: bln }, isi)]);
+      m[x] = o; return m;
+    };
+  };
+  // Penjelasan masa berlaku di atas tombol simpan form pengaturan
+  G.masaAtur = function (x, bln) {
+    var n = (((DB.peek('master') || {})[x] || {}).ver || []).map(function (v) { return v.mulai; }).filter(function (m) { return m > bln; }).sort()[0];
+    return '<div class="note wide" style="margin:0">' + (n === G.blnTambah(bln, 1) ? 'Berlaku untuk <b>' + G.monthName(bln) + '</b> saja, karena bulan berikutnya sudah punya isian sendiri' : 'Berlaku mulai <b>' + G.monthName(bln) + '</b>' + (n ? ' sampai ' + G.monthName(G.blnTambah(n, -1)) : '')) + '. Bulan sebelumnya tetap memakai isian lama.<label class="cekbox"><input type="checkbox" id="a_lama"> <span>Isian lama memang salah, perbaiki juga bulan sebelumnya</span></label></div>';
+  };
+  // Angka dari kolom form. Kalau tulisannya tidak diubah, angka aslinya dipakai supaya desimalnya tidak ikut dibulatkan
+  G.angkaDari = function (id, lama) { var s = G.val(id); return lama && s === G.nf(lama) ? lama : G.angka(s); };
 
   // ---------- Hak akses ----------
   G.canEdit = function () { return !!G.S.user && Vault.canSave(G.S.user.role); };

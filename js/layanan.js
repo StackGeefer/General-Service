@@ -2,16 +2,17 @@
  * Layanan Service: reservasi pelayanan (pantry, event, LPG, dan lainnya) dan tagihan bulanannya.
  * Reservasi yang selesai (js/reservasi.js) langsung menjadi baris tagihan bulan itu.
  *  - layanan-YYYY : konsumsi rapat dan biaya di luar reservasi. bln = periode tagihan, rsv dan rb = asal Reservasi Tatap Muka dan urutan paket Blanko-nya
- * Management fee, GL, WBS, volume kontrak, dan daftar barang (brg) ada di master.layanan (terenkripsi).
+ * Management fee, GL, WBS, volume kontrak, dan daftar barang (brg) ada di master.layanan (terenkripsi),
+ * per masa berlaku (G.atur).
  */
 (function (root) {
   'use strict';
   var G = root.GS, esc = G.esc, D = G.draf('layanan'), S = { tab: 'rsv', bln: '', f: '', q: '', cek: '' };
   var KT = [['konsumsi', 'Konsumsi rapat dan kegiatan'], ['pantry', 'Kebutuhan pantry'], ['event', 'Penyelenggaraan event'], ['lengkap', 'Perlengkapan'], ['gas', 'LPG rumah dinas'], ['mess', 'Mess Medan'], ['pos', 'Pos dan kurir'], ['mob', 'Mobilisasi']];
 
-  function atur() { return (DB.peek('master') || {}).layanan || {}; }
+  function atur(m) { return G.atur('layanan', m || S.bln); }
   function fee() { return atur().fee || 0; }
-  function glw(k) { return (atur().gl || {})[k] || ['', '']; }
+  function glw(k, m) { return (atur(m).gl || {})[k] || ['', '']; }
   function berkas(m) { return 'layanan-' + m.slice(0, 4); }
   function semua() { return DB.peek(berkas(S.bln)) || []; }
   function xb(id) { return semua().filter(function (x) { return x.id === id; })[0]; }
@@ -31,10 +32,12 @@
     var o = []; (DB.peek('rapat-' + S.bln.slice(0, 4)) || []).forEach(function (r) { if (r.status !== 'Batal' && (r.tgl || '').slice(0, 7) === S.bln) r.blanko.forEach(function (b, i) { if (b.k && b.q) o.push({ r: r, i: i, b: b, k: r.id + '|' + i }); }); });
     return o;
   }
+  // Baris tagihan yang tidak cocok lagi dengan Blanko-nya: jumlah atau paketnya diganti, reservasinya pindah bulan, atau dibatalkan
+  function beda(x, b) { var p = paket(x); return !x.rsv ? '' : !b ? 'tidak ada lagi di Blanko bulan ini' : p && b.b.k !== p ? 'Blanko ' + G.mod.rapat.namaBlanko(b.b) + ' ' + G.nf(b.b.q) : +b.b.q !== +x.q ? 'Blanko ' + G.nf(b.b.q) : ''; }
   function cek(l) {
     var bl = blanko(), by = {}, ada = {}; bl.forEach(function (x) { by[x.k] = x; }); semua().forEach(function (x) { if (x.rsv) ada[x.rsv + '|' + x.rb] = 1; });
     var ks = l.filter(function (x) { return x.kat === 'konsumsi'; });
-    return { by: by, belum: bl.filter(function (x) { return !ada[x.k]; }), harga: l.filter(function (x) { return !(x.h > 0); }), beda: ks.filter(function (x) { var b = by[x.rsv + '|' + x.rb]; return b && +b.b.q !== +x.q; }), tanpa: ks.filter(function (x) { return !x.rsv; }), lebih: ks.filter(function (x) { var p = pagu(paket(x)); return p && x.h > p + .5; }) };
+    return { by: by, belum: bl.filter(function (x) { return !ada[x.k]; }), harga: l.filter(function (x) { return !(x.h > 0); }), beda: ks.filter(function (x) { return beda(x, by[x.rsv + '|' + x.rb]); }), tanpa: ks.filter(function (x) { return !x.rsv; }), lebih: ks.filter(function (x) { var p = pagu(paket(x)); return p && x.h > p + .5; }) };
   }
   function rekap(l) {
     var o = { k: {}, kena: 0, gl: {} }; KT.forEach(function (k) { o.k[k[0]] = { n: 0, v: 0 }; });
@@ -59,7 +62,7 @@
   }
   // Pantry memakai Formulir Permintaan Konsumsi, sama seperti permintaan bulanan yang dilampirkan di tagihan
   function pdfPantry(r, d) {
-    var m = DB.peek('master') || {}, s = m.rapat || {}, g = {}, x = glw('pantry'), p = s.proses || {}; (m.menu || []).forEach(function (y) { g[y.n.toLowerCase()] = y.g; });
+    var m = DB.peek('master') || {}, s = m.rapat || {}, g = {}, x = glw('pantry', r.tgl.slice(0, 7)), p = s.proses || {}; (m.menu || []).forEach(function (y) { g[y.n.toLowerCase()] = y.g; });
     return G.pdf('konsumsi', { no: r.no, nomorKons: r.nomor, tgl: r.tgl, tgl2: r.tgl2, tglMinta: r.dibuat || r.tgl, dari: d.jabMinta, gl: x[0], wbs: x[1], cc: s.cc, fungsi: r.fungsi, judul: 'Kebutuhan ' + (r.lok || 'pantry'), catatan: r.ket, pemohon: r.user, jabatan: d.jabMinta, penyetuju: r.user === p.nama && s.proses2 ? s.proses2 : p,
       riil: r.b.map(function (y) { var n = y.n.toLowerCase(); return { g: g[n] || (/aqua|pristine|cleo|mineral|galon|botol|teh|jus|susu|sirup/.test(n) ? 'Minum' : /kopi|gula|kue|snack|roti|buah/.test(n) ? 'Makan' : 'Perlengkapan'), n: y.n, q: R.isi(r, y), s: y.s || '' }; }) });
   }
@@ -89,7 +92,7 @@
   }
   function hRekap(l) {
     var r = rekap(l), c = cek(l), kid = atur().k, ed = G.canEdit(), ks = l.filter(function (x) { return x.kat === 'konsumsi'; }), fs = G.uniq(ks.map(function (x) { return x.fungsi || 'Tanpa fungsi'; })).map(function (f) { var a = ks.filter(function (x) { return (x.fungsi || 'Tanpa fungsi') === f; }); return [f, jml(a), a.length]; }).sort(function (a, b) { return b[1] - a[1]; }), mx = fs.length ? fs[0][1] : 0;
-    var hal = [[c.harga, 'harga', 'baris belum ada harganya'], [c.lebih, 'lebih', 'baris di atas harga maksimal kontrak'], [c.beda, 'beda', 'baris jumlahnya berbeda dengan Blanko'], [c.tanpa, 'tanpa', 'baris konsumsi tanpa reservasi'], [c.belum, 'belum', 'paket Blanko belum masuk tagihan']].filter(function (x) { return x[0].length; });
+    var hal = [[c.harga, 'harga', 'baris belum ada harganya'], [c.lebih, 'lebih', 'baris di atas harga maksimal kontrak'], [c.beda, 'beda', 'baris berbeda dengan Blanko'], [c.tanpa, 'tanpa', 'baris konsumsi tanpa reservasi'], [c.belum, 'belum', 'paket Blanko belum masuk tagihan']].filter(function (x) { return x[0].length; });
     return (l.length ? '<div class="kpis">' + G.kpi('Tagihan ' + G.monthName(S.bln), G.jt(r.tot), G.rp(r.tot)) + G.kpi('Konsumsi', G.jt(r.k.konsumsi.v), r.k.konsumsi.n + ' baris') + G.kpi('Biaya lain', G.jt(r.tot - r.k.konsumsi.v - r.fee)) + G.kpi('Management fee', G.jt(r.fee), G.nf(fee()) + '% selain mobilisasi') + '</div>' + G.mod.kontrak.tautan(kid, S.bln, r.tot) +
       (hal.length ? '<div class="card card-pad"><h4 class="section-title">Perlu dicek</h4><ul class="lst">' + hal.map(function (h) { return '<li><span><b>' + h[0].length + '</b> ' + h[2] + '</span>' + G.btn('Lihat', 'layanan.cek', { cls: 'sm', v: h[1] }) + '</li>'; }).join('') + '</ul></div>' : '') +
       G.table(['Komponen', 'GL account', 'WBS', '#Baris', '#Nilai'], KT.filter(function (k) { return r.k[k[0]].n; }).map(function (k) { return { act: 'layanan.buka', id: k[0], cls: 'clickable', c: ['<b>' + esc(k[1]) + '</b>', esc(glw(k[0])[0]) || '-', esc(glw(k[0])[1]) || '-', r.k[k[0]].n, G.rp(r.k[k[0]].v)] }; }).concat([{ c: ['<b>Management fee ' + G.nf(fee()) + '%</b>', esc(glw('fee')[0]) || '-', esc(glw('fee')[1]) || '-', '', G.rp(r.fee)] }]), '', [['<b>Jumlah tanpa PPN</b>', '', '', '', '<b>' + G.rp(r.tot) + '</b>']]) +
@@ -105,7 +108,7 @@
     G.uniq(sr.map(function (x) { return x.fungsi || ' '; })).sort().forEach(function (f) {
       var a = sr.filter(function (x) { return (x.fungsi || ' ') === f; }); rows.push({ grup: '<b>' + esc(f.trim() || 'Tanpa fungsi') + '</b><span>' + a.length + ' baris, ' + G.rp(jml(a)) + '</span>' });
       a.forEach(function (x) {
-        var b = c.by[x.rsv + '|' + x.rb], p = pagu(paket(x)), t = []; if (b && +b.b.q !== +x.q) t.push('Blanko ' + G.nf(b.b.q)); if (!x.rsv) t.push('tanpa reservasi');
+        var b = c.by[x.rsv + '|' + x.rb], p = pagu(paket(x)), t = [beda(x, b), x.rsv ? '' : 'tanpa reservasi'].filter(Boolean);
         rows.push({ c: ['<span class="nowrap">' + tglTxt(x) + '</span>', '<div>' + esc(x.keg) + (b && b.r.no ? '<div class="small muted">Reservasi ' + esc(b.r.no) + '</div>' : '') + '</div>', '<div>' + esc(x.urai) + (t.length ? '<div class="small kurang">' + esc(t.join(', ')) + '</div>' : '') + '</div>',
           ed ? kol(x, 'q', 'Jumlah') : G.nf(x.q) + ' ' + esc(x.s), ed ? kol(x, 'h', 'Harga satuan', p && x.h > p + .5 ? 'maksimal ' + G.nf(p) : '') : G.rp(x.h), G.rp(nl(x)), ed ? '<div class="fleet-acts">' + G.btn('Ubah', 'layanan.form', { cls: 'sm', id: x.id }) + '</div>' : ''] });
       });
@@ -166,13 +169,13 @@
     batal: async function (el) { var id = el.getAttribute('data-id'), a = xb(id); if (!a.batal && !(await G.ask('Batalkan baris ini?', esc(a.urai) + ' sebesar ' + G.rp(nl(a)) + ' tidak dihitung lagi. Bisa dipulihkan dari tab Biaya lain.', 'Batalkan baris', true))) return; return tulis(ganti(id, { batal: !a.batal }), a.batal ? 'Baris dipulihkan' : 'Baris dibatalkan'); },
     aturForm: function () {
       var a = atur(), kw = a.kuota || {}, t = a.ttd || {};
-      G.drawer('Pengaturan Layanan Service', 'Mengikuti kontrak yang berlaku', '<form data-sub="layanan.aturSimpan"><div class="fleet-form">' + G.fld('Kontrak', G.sel('a_k', [['', 'Pilih kontrak…']].concat((DB.peek('kontrak') || []).map(function (k) { return [k.id, k.nama]; })), a.k), 'wide') + G.fld('Management fee (%)', G.inp('a_fee', a.fee ? G.nf(a.fee) : '', { mode: 'decimal' }), 'wide', 'Dihitung dari semua komponen selain mobilisasi') +
+      G.drawer('Pengaturan Layanan Service', G.monthName(S.bln), '<form data-sub="layanan.aturSimpan"><div class="fleet-form">' + G.fld('Kontrak', G.sel('a_k', [['', 'Pilih kontrak…']].concat((DB.peek('kontrak') || []).map(function (k) { return [k.id, k.nama]; })), a.k), 'wide') + G.fld('Management fee (%)', G.inp('a_fee', a.fee ? G.nf(a.fee) : '', { mode: 'decimal' }), 'wide', 'Dihitung dari semua komponen selain mobilisasi') +
         KT.concat([['fee', 'Management fee']]).map(function (k) { return G.fld('GL ' + k[1].toLowerCase(), G.inp('a_g_' + k[0], glw(k[0])[0])) + G.fld('WBS', G.inp('a_w_' + k[0], glw(k[0])[1])); }).join('') + '<h4 class="section-title wide" style="margin:6px 0 0">Volume konsumsi kontrak per bulan</h4>' + G.mod.rapat.KAT.map(function (k, i) { return G.fld(k[0], G.inp('a_q_' + i, kw[k[0]] ? G.nf(kw[k[0]]) : '', { mode: 'decimal' })); }).join('') +
-        '<h4 class="section-title wide" style="margin:6px 0 0">Penanda tangan laporan</h4>' + G.fld('Pengawas', G.inp('a_was', t.was)) + G.fld('Jabatan', G.inp('a_jab', t.jab)) + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>', true);
+        '<h4 class="section-title wide" style="margin:6px 0 0">Penanda tangan laporan</h4>' + G.fld('Pengawas', G.inp('a_was', t.was)) + G.fld('Jabatan', G.inp('a_jab', t.jab)) + G.masaAtur('layanan', S.bln) + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>', true);
     },
     aturSimpan: function () {
-      var o = { k: G.val('a_k'), fee: G.angka(G.val('a_fee')), gl: {}, kuota: {}, ttd: { was: G.val('a_was'), jab: G.val('a_jab') } }, salah = isNaN(o.fee); KT.concat([['fee']]).forEach(function (k) { o.gl[k[0]] = [G.val('a_g_' + k[0]), G.val('a_w_' + k[0])]; }); G.mod.rapat.KAT.forEach(function (k, i) { o.kuota[k[0]] = G.angka(G.val('a_q_' + i)); if (isNaN(o.kuota[k[0]])) salah = true; });
-      if (salah) return G.toast('Angka tidak terbaca. Contoh: 5 atau 800', true); return tulis({ master: function (m) { m.layanan = Object.assign({}, m.layanan, o); return m; } }, 'Pengaturan Layanan Service tersimpan');
+      var o = { k: G.val('a_k'), fee: G.angka(G.val('a_fee')), gl: {}, kuota: {}, ttd: { was: G.val('a_was'), jab: G.val('a_jab') } }, salah = isNaN(o.fee); KT.concat([['fee']]).forEach(function (k) { o.gl[k[0]] = [G.val('a_g_' + k[0]), G.val('a_w_' + k[0])]; }); G.mod.rapat.KAT.forEach(function (k, i) { o.kuota[k[0]] = G.angkaDari('a_q_' + i, (atur().kuota || {})[k[0]]); if (isNaN(o.kuota[k[0]])) salah = true; });
+      if (salah) return G.toast('Angka tidak terbaca. Contoh: 5 atau 800', true); return tulis({ master: G.simpanAtur('layanan', S.bln, o, G.val('a_lama')) }, 'Pengaturan Layanan Service tersimpan');
     },
     pdf: function () {
       var l = isi(), r = rekap(l), k = G.mod.kontrak.satu(atur().k) || {}, t = atur().ttd || {}, ttd = [[k.vendor || 'Pelaksana', '', k.dir, k.dir ? 'Direktur' : ''], ['Pengawas', '', t.was, t.jab]];

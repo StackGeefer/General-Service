@@ -6,8 +6,8 @@
  *  - babat-YYYY-MM : volume tiap lokasi per minggu, hanya untuk bulan yang diupload atau diisi langsung
  *  - pohon         : catatan penebangan di luar reservasi
  *  - babat-rekap   : volume bulan yang diupload atau diisi langsung. lv dan lp = lokasi dan pohon memakai laporan,
- *                    t = volume tanpa rincian, h = harga satuan bulan itu
- * Harga satuan, volume kontrak, dan penanda tangan ada di master.babat (terenkripsi).
+ *                    t = volume tanpa rincian, h = harga satuan di laporan vendor bulan itu
+ * Harga satuan, volume kontrak, dan penanda tangan ada di master.babat (terenkripsi), per masa berlaku (G.atur).
  */
 (function (root) {
   'use strict';
@@ -17,9 +17,9 @@
     ['p1', 'Penebangan pohon diameter 15-30 cm', 'batang', 'p1'], ['p2', 'Penebangan pohon diameter 30-50 cm', 'batang', 'p2'], ['p3', 'Penebangan pohon diameter 50-75 cm', 'batang', 'p3']];
   var UK = [['p1', '15-30 cm'], ['p2', '30-50 cm'], ['p3', '50-75 cm']], AR = [['A', 'Rantau'], ['B', 'Serang Jaya'], ['C', 'Tanjung Seumantoh'], ['S', 'Sampah']], RUMPUT = ['A', 'B', 'C'];
 
-  function atur() { return (DB.peek('master') || {}).babat || {}; }
-  function vk(k) { return (atur().vol || {})[k] || 0; }
-  function hg(k, r) { return ((r && r.h) || atur().harga || {})[k] || 0; }
+  function atur(m) { return G.atur('babat', m || S.bln); }
+  function vk(k, m) { return (atur(m).vol || {})[k] || 0; }
+  function hg(k, r) { return ((r && r.h) || atur(r && r.bln).harga || {})[k] || 0; }
   function lok() { return DB.peek('babat-lokasi') || []; }
   function lb(id) { return lok().filter(function (l) { return l.id === id; })[0]; }
   function phn() { return DB.peek('pohon') || []; }
@@ -89,8 +89,8 @@
     lokasiBaru: function (a) { S.a = a; formL(); },
     // Pemakaian volume kontrak bulan itu setelah ditambah isian form
     info: function (f) {
-      var m = (f.tgl || G.today()).slice(0, 7), a = dariR([f]), b = dariR(R.rencana(m)), ks = PK.filter(function (p) { return a[p[0]] > 0; }), rp = PK.reduce(function (s, p) { return s + a[p[0]] * hg(p[3]); }, 0);
-      return ks.length ? '<div class="note hitung">' + ks.filter(function (p) { return vk(p[0]); }).map(function (p) { var t = a[p[0]] + b[p[0]], x = t / vk(p[0]); return '<div class="ukur"><span>' + esc(pendek(p)) + ', ' + G.monthName(m) + '</span><b>' + G.nf(Math.round(t)) + ' dari ' + G.nf(vk(p[0])) + ' ' + p[2] + '</b>' + G.meter(x, x > 1 ? 'warn' : '', G.pct(x) + ' dari volume kontrak') + '</div>'; }).join('') + (rp ? '<div class="ukur"><span>Perkiraan biaya reservasi ini</span><b>' + G.rp(rp) + '</b></div>' : '') + '</div>' : '';
+      var m = (f.tgl || G.today()).slice(0, 7), a = dariR([f]), b = dariR(R.rencana(m)), ks = PK.filter(function (p) { return a[p[0]] > 0; }), rp = PK.reduce(function (s, p) { return s + a[p[0]] * hg(p[3], { bln: m }); }, 0);
+      return ks.length ? '<div class="note hitung">' + ks.filter(function (p) { return vk(p[0], m); }).map(function (p) { var t = a[p[0]] + b[p[0]], x = t / vk(p[0], m); return '<div class="ukur"><span>' + esc(pendek(p)) + ', ' + G.monthName(m) + '</span><b>' + G.nf(Math.round(t)) + ' dari ' + G.nf(vk(p[0], m)) + ' ' + p[2] + '</b>' + G.meter(x, x > 1 ? 'warn' : '', G.pct(x) + ' dari volume kontrak') + '</div>'; }).join('') + (rp ? '<div class="ukur"><span>Perkiraan biaya reservasi ini</span><b>' + G.rp(rp) + '</b></div>' : '') + '</div>' : '';
     },
     pdfBulan: function (m) { var r = rincian(m); return r ? G.pdfRincian(Object.assign({ file: 'Rincian Pekerjaan Babat ' + m }, r)) : G.toast('Belum ada volume untuk ' + G.monthName(m), true); },
     spkRinci: function (m) { return rincian(m); }, riwayat: bagian
@@ -99,7 +99,7 @@
   function pendek(p) { return p[1].replace(/^Pembabatan rumput Area /, 'Rumput ').replace(/^Penebangan pohon diameter /, 'Pohon ').replace(/^Pengangkutan.*/, 'Sampah'); }
   // Lampiran SPK: volume satu bulan menurut jenis pekerjaan. Memakai laporan vendor bila sudah ada, selain itu reservasi bulan itu
   function rincian(m) {
-    var s = simpanan(m) || {}, a = dariR(R.rencana(m)), r = rb(m) || {}, t = atur().ttd || {}, k = G.mod.kontrak.satu(atur().k) || {}; function n(x, lp) { return s[lp] ? r[x] || 0 : a[x]; }
+    var s = simpanan(m) || {}, a = dariR(R.rencana(m)), r = rb(m) || {}, t = atur(m).ttd || {}, k = G.mod.kontrak.satu(atur(m).k) || {}; function n(x, lp) { return s[lp] ? r[x] || 0 : a[x]; }
     var kel = [['Pembabatan rumput', RUMPUT.map(function (x) { return ['Area ' + NA[x], n(x, 'lv'), 'm²']; })], ['Pembuangan sampah', [['Area Rantau, Serang Jaya, dan Tanjung Seumantoh', n('smp', 'lv'), 'm³']]],
       ['Penebangan pohon', [['Pohon sedang ukuran 15 sd 30 cm', n('p1', 'lp'), 'batang'], ['Pohon besar ukuran 30 sd 50 cm', n('p2', 'lp'), 'batang'], ['Pohon besar ukuran 50 sd 75 cm', n('p3', 'lp'), 'batang']]]].map(function (g) { return [g[0], g[1].filter(function (x) { return x[1] > 0; })]; }).filter(function (g) { return g[1].length; });
     return kel.length ? { tgl: '01 sd ' + G.fmtDate(G.addDays(G.blnTambah(m, 1) + '-01', -1)), kel: kel, vendor: k.vendor || '', was: t.was, jab: t.jab, lap: t.lap } : null;
@@ -116,7 +116,7 @@
   function unggah(c) { return '<label class="btn ' + (c || '') + '" tabindex="0">Upload Excel bulanan<input type="file" data-chg="babat.impor" accept=".xlsx" hidden></label>'; }
 
   function hRekap() {
-    var s = simpanan(S.bln) || {}, bd = s.lv || s.lp ? dariR(R.selesai(S.bln)) : null, r = rb(S.bln), l = rb(G.blnTambah(S.bln, -1)), n = nilai(r), nl = nilai(l), rencana = PK.reduce(function (s, p) { return s + vk(p[0]) * hg(p[3], r); }, 0), ed = G.canEdit(), vr = jml(RUMPUT.map(vk));
+    var s = simpanan(S.bln) || {}, bd = s.lv || s.lp ? dariR(R.selesai(S.bln)) : null, r = rb(S.bln), l = rb(G.blnTambah(S.bln, -1)), n = nilai(r), nl = nilai(l), rencana = PK.reduce(function (s, p) { return s + vk(p[0]) * hg(p[3], r); }, 0), ed = G.canEdit(), vr = jml(RUMPUT.map(function (k) { return vk(k); }));
     var gr = G.blnDaftar(G.blnTambah(S.bln, -11), S.bln), ada = gr.some(function (m) { return rb(m); });
     return (r ? '<div class="kpis">' + G.kpi('Tagihan ' + G.monthName(S.bln), G.jt(bulat(n)), G.rp(bulat(n))) + G.kpi('Rumput dibabat', G.nf(Math.round(luas(r))) + ' m²', vr ? G.pct(luas(r) / vr, 0) + ' dari volume kontrak' : '') + G.kpi('Sampah diangkut', G.nf(r.smp) + ' m³', vk('smp') ? 'volume kontrak ' + G.nf(vk('smp')) + ' m³' : '') + G.kpi('Pohon ditebang', G.nf(btg(r)) + ' batang', vk('p1') ? 'volume kontrak ' + G.nf(vk('p1') + vk('p2') + vk('p3')) + ' batang' : '') + G.kpi('Dibanding bulan lalu', nl ? (n >= nl ? '+' : '-') + G.pct(Math.abs(n - nl) / nl) : '-', nl ? 'bulan lalu ' + G.jt(nl) : '') + '</div>' +
       G.mod.kontrak.tautan(atur().k, S.bln, bulat(n)) +
@@ -149,7 +149,7 @@
           var ub = D.o[x.id + '|' + i] != null;
           return ed ? '<input class="input sm num' + (ub ? ' ubah' : '') + '" inputmode="decimal" list="bb_isi" value="' + (n ? G.nf(n) : '') + '" placeholder="' + ['I', 'II', 'III', 'IV'][i] + '" data-chg="babat.isi" data-id="' + esc(x.id) + '" data-m="' + i + '" aria-label="' + esc(x.n) + ', minggu ' + (i + 1) + '">' : '<span class="num">' + (n ? G.nf(n) : '-') + '</span>';
         }).join('') + '</div>', '<b data-jml="' + esc(x.id) + '">' + G.nf(jml(v)) + '</b>'] };
-      }), 'Tidak ada lokasi yang cocok') + (l.length > S.n ? '<div class="toolbar formfoot" style="justify-content:center">' + G.btn('Tampilkan lebih banyak (' + (l.length - S.n) + ' lagi)', 'babat.lagi') + '</div>' : '') + '<datalist id="bb_isi"></datalist>';
+      }), 'Tidak ada lokasi yang cocok') + (l.length > S.n ? '<div class="toolbar formfoot" style="justify-content:center">' + G.btn('Tampilkan lebih banyak (' + (l.length - S.n) + ' lagi)', 'babat.lagi') + '</div>' : '') + G.nonaktif('Lokasi nonaktif', lok().filter(function (x) { return x.aktif === false; }).map(function (x) { return { id: x.id, n: [x.n, x.s || x.g].filter(Boolean).join(', ') }; }), 'babat.lokNon') + '<datalist id="bb_isi"></datalist>';
   }
   function formL(l) {
     var b = !l; l = l || { a: S.a, g: '', s: '', n: '', l: 0 };
@@ -236,7 +236,7 @@
       if (await tulis(ch, 'Volume ' + G.monthName(S.bln) + ' tersimpan', true)) { D.kosong(); G.renderKeep(); }
     },
     salin: async function () {
-      var m = G.blnTambah(S.bln, -1), a = await DB.get(nama(m)), ch = {}, V; if (!(simpanan(m) || {}).lv) a = turun(m).v; if (!a.length) return G.toast('Rincian ' + G.monthName(m) + ' belum ada', true);
+      var m = G.blnTambah(S.bln, -1), a = await DB.get(nama(m)), ch = {}, V; if (!(simpanan(m) || {}).lv) a = turun(m).v; a = a.filter(function (x) { return (lb(x.l) || { aktif: false }).aktif !== false; }); if (!a.length) return G.toast('Rincian ' + G.monthName(m) + ' belum ada', true);
       if (!(await G.ask('Salin volume dari ' + G.monthName(m) + '?', 'Volume tiap lokasi dipakai sebagai isian awal ' + G.monthName(S.bln) + ', lalu bisa diubah.', 'Salin'))) return;
       ch[nama(S.bln)] = function () { return (V = JSON.parse(JSON.stringify(a))); }; ch['babat-rekap'] = function (l) { return rekapBaru(S.bln, V, null, null, { lv: 1 })(l); }; return tulis(ch, 'Volume disalin');
     },
@@ -247,7 +247,10 @@
       // Ditambah dari form reservasi: langsung terpilih
       R.pilih(baruId);
     },
-    lokNon: async function (el) { var id = el.getAttribute('data-id'); if (await G.ask('Nonaktifkan lokasi ini?', 'Lokasi tidak muncul lagi di daftar isian. Volume yang sudah tercatat tetap dihitung.', 'Nonaktifkan')) return tulis({ 'babat-lokasi': function (l) { return l.map(function (x) { return x.id === id ? Object.assign({}, x, { aktif: false }) : x; }); } }, 'Lokasi dinonaktifkan'); },
+    lokNon: async function (el) {
+      var id = el.getAttribute('data-id'), on = (lb(id) || {}).aktif === false; if (!on && !(await G.ask('Nonaktifkan lokasi ini?', 'Lokasi tidak muncul lagi di daftar isian. Volume yang sudah tercatat tetap dihitung.', 'Nonaktifkan'))) return;
+      return tulis({ 'babat-lokasi': function (l) { return l.map(function (x) { return x.id === id ? Object.assign({}, x, { aktif: on }) : x; }); } }, on ? 'Lokasi aktif lagi' : 'Lokasi dinonaktifkan');
+    },
     volForm: function () {
       var r = rb(S.bln), t = (r && r.t) || {};
       G.drawer('Volume ' + G.monthName(S.bln), 'Dipakai bila rincian per lokasi belum ada', '<form data-sub="babat.volSimpan"><div class="fleet-form">' + PK.map(function (p) { return G.fld(p[1] + ' (' + p[2] + ')', G.inp('v_' + p[0], t[p[0]] ? G.nf(t[p[0]]) : '', { mode: 'decimal' }), 'wide', r && r[p[0]] ? 'Terhitung sekarang ' + G.nf(r[p[0]]) : ''); }).join('') + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>');
@@ -255,17 +258,15 @@
     volSimpan: function () { var t = {}, salah; PK.forEach(function (p) { var n = G.angka(G.val('v_' + p[0])); if (isNaN(n)) salah = 1; else if (n) t[p[0]] = n; }); if (salah) return G.toast('Angka tidak terbaca. Contoh: 500.000,5', true); return tulis({ 'babat-rekap': rekapBaru(S.bln, null, null, null, { t: t }) }, 'Volume tersimpan'); },
     aturForm: function () {
       var a = atur(), h = a.harga || {}, t = a.ttd || {};
-      G.drawer('Pengaturan Babat', 'Mengikuti kontrak yang berlaku', '<form data-sub="babat.aturSimpan"><div class="fleet-form">' + G.fld('Kontrak', G.sel('a_k', [['', 'Pilih kontrak…']].concat((DB.peek('kontrak') || []).map(function (k) { return [k.id, k.nama]; })), a.k), 'wide') +
-        '<h4 class="section-title wide" style="margin:6px 0 0">Harga satuan</h4>' + [['rumput', 'Rumput per m²'], ['smp', 'Sampah per m³'], ['p1', 'Pohon 15-30 cm'], ['p2', 'Pohon 30-50 cm'], ['p3', 'Pohon 50-75 cm']].map(function (p) { return G.fld(p[1], G.inp('a_h_' + p[0], h[p[0]] ? String(h[p[0]]).replace('.', ',') : '', { mode: 'decimal' })); }).join('') + '<p class="small muted wide" style="margin:0">Harga baru berlaku mulai ' + G.monthName(G.today().slice(0, 7)) + '. Bulan sebelumnya tetap memakai harga lama.</p>' +
+      G.drawer('Pengaturan Babat', G.monthName(S.bln), '<form data-sub="babat.aturSimpan"><div class="fleet-form">' + G.fld('Kontrak', G.sel('a_k', [['', 'Pilih kontrak…']].concat((DB.peek('kontrak') || []).map(function (k) { return [k.id, k.nama]; })), a.k), 'wide') +
+        '<h4 class="section-title wide" style="margin:6px 0 0">Harga satuan</h4>' + [['rumput', 'Rumput per m²'], ['smp', 'Sampah per m³'], ['p1', 'Pohon 15-30 cm'], ['p2', 'Pohon 30-50 cm'], ['p3', 'Pohon 50-75 cm']].map(function (p) { return G.fld(p[1], G.inp('a_h_' + p[0], h[p[0]] ? G.nf(h[p[0]]) : '', { mode: 'decimal' })); }).join('') +
         '<h4 class="section-title wide" style="margin:6px 0 0">Volume kontrak per bulan</h4>' + PK.map(function (p) { return G.fld(p[1], G.inp('a_v_' + p[0], vk(p[0]) ? G.nf(vk(p[0])) : '', { mode: 'decimal' })); }).join('') +
-        '<h4 class="section-title wide" style="margin:6px 0 0">Penanda tangan laporan</h4>' + G.fld('Petugas lapangan', G.inp('a_lap', t.lap)) + G.fld('Pengawas langsung', G.inp('a_was', t.was)) + G.fld('Jabatan pengawas', G.inp('a_jab', t.jab)) + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>');
+        '<h4 class="section-title wide" style="margin:6px 0 0">Penanda tangan laporan</h4>' + G.fld('Petugas lapangan', G.inp('a_lap', t.lap)) + G.fld('Pengawas langsung', G.inp('a_was', t.was)) + G.fld('Jabatan pengawas', G.inp('a_jab', t.jab)) + G.masaAtur('babat', S.bln) + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>');
     },
     aturSimpan: function () {
-      var h = {}, vv = {}, salah; ['rumput', 'smp', 'p1', 'p2', 'p3'].forEach(function (k) { h[k] = G.angka(G.val('a_h_' + k)); if (isNaN(h[k])) salah = 1; }); PK.forEach(function (p) { vv[p[0]] = G.angka(G.val('a_v_' + p[0])); if (isNaN(vv[p[0]])) salah = 1; });
+      var h = {}, vv = {}, salah; ['rumput', 'smp', 'p1', 'p2', 'p3'].forEach(function (k) { h[k] = G.angkaDari('a_h_' + k, (atur().harga || {})[k]); if (isNaN(h[k])) salah = 1; }); PK.forEach(function (p) { vv[p[0]] = G.angkaDari('a_v_' + p[0], vk(p[0])); if (isNaN(vv[p[0]])) salah = 1; });
       if (salah) return G.toast('Angka tidak terbaca. Contoh: 500 atau 1.250,5', true); var o = { k: G.val('a_k'), harga: h, vol: vv, ttd: { lap: G.val('a_lap'), was: G.val('a_was'), jab: G.val('a_jab') } };
-      var lama = atur().harga, kini = G.today().slice(0, 7), dulu = lama && JSON.stringify(lama) !== JSON.stringify(h) ? rek().filter(function (r) { return r.bln < kini && !(simpanan(r.bln) || {}).h; }).map(function (r) { return r.bln; }) : [], ch = { master: function (m) { m.babat = Object.assign({}, m.babat, o); return m; } };
-      if (dulu.length) ch['babat-rekap'] = function (l) { dulu.forEach(function (m) { var a = l.filter(function (x) { return x.bln === m; })[0]; l = gantiRek(l, Object.assign({}, a, { bln: m, h: lama })); }); return l; };
-      return tulis(ch, 'Pengaturan Babat tersimpan');
+      return tulis({ master: G.simpanAtur('babat', S.bln, o, G.val('a_lama')) }, 'Pengaturan Babat tersimpan');
     },
     phnForm: function (el) {
       var p = phn().filter(function (x) { return x.id === el.getAttribute('data-id'); })[0], b = !p, u = phn(); p = p || { tgl: S.bln === G.today().slice(0, 7) ? G.today() : S.bln + '-01', lok: '', phn: '', ker: 'Tebang, cincang, kebersihan', uk: 'p1', n: 1 };
@@ -285,7 +286,7 @@
       var f = el.files[0], d; el.value = ''; if (!f || D.tahan()) return; G.loading('Membaca ' + f.name + '…');
       try { d = await baca(f); } catch (e) { return G.toast(e.message, true); } finally { G.loading(false); }
       await R.muat(d.bln); var m = d.bln, baru = d.lok.filter(function (l) { return !lb(l.id); }).length, sm = (await DB.get(nama(m))).length, V = d.lok.filter(function (l) { return jml(l.v); }).map(function (l) { return { l: l.id, v: l.v }; }), pm = d.phn.filter(function (p) { return p.tgl.slice(0, 7) === m; });
-      var hrg = atur().harga || {}, dasar = { h: d.harga, lv: 1, lp: 1, t: pm.length ? {} : { p1: d.vol.p1, p2: d.vol.p2, p3: d.vol.p3 } }, r = ringkas(m, V, d.lok, pm, dasar), n = bulat(nilai(r)), res = R.selesai(m).length, hb = Object.keys(d.harga).filter(function (k) { return hrg[k] && Math.abs(hrg[k] - d.harga[k]) > 0.005; });
+      var hrg = atur(m).harga || {}, dasar = { h: d.harga, lv: 1, lp: 1, t: pm.length ? {} : { p1: d.vol.p1, p2: d.vol.p2, p3: d.vol.p3 } }, r = ringkas(m, V, d.lok, pm, dasar), n = bulat(nilai(r)), res = R.selesai(m).length, hb = Object.keys(d.harga).filter(function (k) { return hrg[k] && Math.abs(hrg[k] - d.harga[k]) > 0.005; });
       if (!(await G.ask('Laporan ' + G.monthName(m), '<ul class="lst"><li><span>Lokasi</span><b>' + d.lok.length + (baru && lok().length ? ' (' + baru + ' baru)' : '') + '</b></li><li><span>Rumput</span><b>' + G.nf(luas(r)) + ' m²</b></li><li><span>Sampah</span><b>' + G.nf(r.smp) + ' m³</b></li><li><span>Pohon</span><b>' + btg(r) + ' batang</b></li><li><span>Tagihan</span><b>' + G.rp(n) + '</b></li></ul>' +
         (d.nilai && Math.abs(d.nilai - n) > 1 ? '<div class="note warn">Di file tertulis ' + G.rp(d.nilai) + '. Cek lagi volume di sheet AREA dan REALISASI.</div>' : '') + (hb.length ? '<div class="note warn">Harga satuan di file berbeda dari Pengaturan Babat. Bulan ini memakai harga di file.</div>' : '') + (sm ? '<div class="note warn">Rincian ' + G.monthName(m) + ' yang ada sekarang akan diganti.</div>' : '') + (res ? '<div class="note">Rekap ' + G.monthName(m) + ' akan memakai laporan ini. ' + res + ' reservasi yang selesai tetap tersimpan dan menjadi pembanding.</div>' : ''), 'Simpan'))) return;
       var L, P, ch = {};
@@ -294,7 +295,7 @@
       // Catatan pohon bulan ini diganti isi file, yang lama ditandai batal
       ch.pohon = function (l) { var by = {}; pm.forEach(function (p) { by[p.id] = p; }); return (P = l.map(function (x) { if (by[x.id]) { var z = Object.assign({}, x, { batal: false }); delete by[x.id]; return z; } return pm.length && x.tgl.slice(0, 7) === m && !x.batal ? Object.assign({}, x, { batal: true }) : x; }).concat(pm.filter(function (p) { return by[p.id]; }).map(G.cap))); };
       ch['babat-rekap'] = function (l) { return gantiRek(l, ringkas(m, V, L, P, dasar)); };
-      if (!atur().harga) ch.master = function (x) { x.babat = Object.assign({ harga: d.harga }, x.babat); return x; };
+      if (!atur(m).harga) ch.master = function (x) { x.babat = Object.assign({ harga: d.harga }, x.babat); return x; };
       S.bln = m; S.tab = 'rekap'; return tulis(ch, 'Laporan ' + G.monthName(m) + ' tersimpan');
     },
     pdf: function () {

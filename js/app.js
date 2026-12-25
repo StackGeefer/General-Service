@@ -27,22 +27,34 @@
       menu(); var t = document.createElement('section'), j = await r.view(t);
       if (n !== nrender) return;
       if (j && j.t) { $('#pageTitle').textContent = j.t; $('#pageSub').textContent = j.s || ''; document.title = j.t + ' - General Service'; }
-      v.replaceChildren.apply(v, Array.prototype.slice.call(t.childNodes)); v.setAttribute('data-r', id);
+      var fk = dari === id && ingatFokus(v); v.replaceChildren.apply(v, Array.prototype.slice.call(t.childNodes)); v.setAttribute('data-r', id); if (fk) fk();
     } catch (e) { console.error(e); if (n === nrender) { v.innerHTML = '<div class="card card-pad"><h4 class="section-title">Data belum bisa dimuat</h4><p>' + esc(e.message) + '</p>' + G.btn('Coba lagi', 'app.ulang', { cls: 'primary' }) + '</div>'; v.removeAttribute('data-r'); } }
     side(); kabar();
     if (S.gulir && id === 'pengaturan' && $(S.gulir)) { $(S.gulir).scrollIntoView({ block: 'start' }); S.gulir = ''; }
   };
   // Menu yang disembunyikan di Pengaturan
   function menu() { if (DB.peek('master')) G.$$('#nav [data-fitur]').forEach(function (e) { e.hidden = !G.fitur(e.getAttribute('data-fitur')); }); }
-  // Gambar ulang tanpa kehilangan fokus kolom pencarian dan posisi gulir
+  // Penanda satu kolom atau tombol, untuk mencarinya lagi sesudah halaman digambar ulang
+  function kunciEl(b) { var w = b.closest('[data-ri],[data-bi]'); return [b.tagName, b.id, b.type, b.form && b.form.id, w && (w.getAttribute('data-ri') || 'b' + w.getAttribute('data-bi'))].concat(['data-act', 'data-id', 'data-v', 'data-k', 'data-m', 'data-chg'].map(function (a) { return b.getAttribute(a); })).join('|'); }
+  /*
+   * Halaman yang sama digambar ulang: kolom yang sedang dipakai mendapat fokusnya lagi. Kalau barisnya sudah tidak ada di
+   * tabel, mis. harga yang baru diisi hilang dari saringan "Belum ada harga", fokusnya pindah ke kolom isian berikutnya.
+   */
+  function ingatFokus(v) {
+    var a = document.activeElement, q = 'input, select, textarea, button, a[href], tr[tabindex]', s = null, l, k; if (!a || !v.contains(a)) return null;
+    l = G.$$(q, v); k = [a].concat(a.closest('td') ? l.slice(l.indexOf(a) + 1).filter(function (x) { return x.matches('td input'); }).slice(0, 30) : []).map(kunciEl);
+    try { if (a.selectionStart != null) s = [a.selectionStart, a.selectionEnd, a.value.length]; } catch (e) { /* bukan kolom teks */ }
+    return function () {
+      var ada = {}, n = 0, e; G.$$(q, v).forEach(function (x) { var y = kunciEl(x); if (!ada[y]) ada[y] = x; });
+      while (n < k.length && !ada[k[n]]) n++; e = ada[k[n]]; if (!e) return;
+      e.focus({ preventScroll: true }); if (!e.select) return;
+      // Isi yang tadinya terblok tetap terblok, jadi angka baru menggantikan angka lama
+      if (n || (s && s[2] && s[0] === 0 && s[1] === s[2])) e.select(); else if (s) try { e.setSelectionRange(s[0], s[1]); } catch (x) { /* bukan kolom teks */ }
+    };
+  }
+  // Gambar ulang tanpa mengubah posisi gulir. el: kolom pencarian, ditunggu sampai selesai mengetik
   var keepT;
-  G.renderKeep = function (el) {
-    clearTimeout(keepT);
-    keepT = setTimeout(async function () {
-      var id = el && el.id, y = root.scrollY, a = el && el.selectionStart; await G.render(); root.scrollTo(0, y);
-      var e = id && document.getElementById(id); if (e) { e.focus(); try { e.setSelectionRange(a, a); } catch (x) { /* bukan kolom teks */ } }
-    }, el ? 180 : 0);
-  };
+  G.renderKeep = function (el) { clearTimeout(keepT); keepT = setTimeout(async function () { var y = root.scrollY; await G.render(); root.scrollTo(0, y); }, el ? 180 : 0); };
   function side() {
     var m = DB.mode();
     $('#sideData').innerHTML = '<div class="row"><span><i class="dot' + (S.putus ? ' putus' : m === 'browser' ? '' : ' on') + '"></i>' + (S.putus ? 'Internet terputus' : { github: 'Tersambung ke GitHub', situs: 'Mode lihat', browser: 'Tersimpan di browser ini' }[m]) + '</span></div>' +
@@ -252,7 +264,6 @@
    * ditekan tadi. Kolom yang ikut digambar ulang mendapat fokusnya lagi.
    */
   var tekan = null;
-  function kunciEl(b) { var w = b.closest('[data-ri],[data-bi]'); return [b.tagName, b.id, b.type, b.form && b.form.id, w && (w.getAttribute('data-ri') || 'b' + w.getAttribute('data-bi'))].concat(['data-act', 'data-id', 'data-v', 'data-k', 'data-chg'].map(function (a) { return b.getAttribute(a); })).join('|'); }
   function posisi(b) { var r = b.getBoundingClientRect(); return Math.round(r.left) + ',' + Math.round(r.top); }
   function teruskan(t) {
     tekan = null; var b = t.b, ganti = !b.isConnected; if (ganti) b = G.$$(b.tagName).filter(function (x) { return kunciEl(x) === t.k; })[0];
@@ -284,6 +295,11 @@
     if (e.key === 'Escape') tutupLapis();
     if (e.key === 'Tab') G.kurungTab(e);
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.kpi-click, tr[data-act]')) { e.preventDefault(); e.target.click(); }
+    // Di tabel isian, Enter turun ke baris berikutnya di kolom yang sama, seperti di Excel
+    else if (e.key === 'Enter' && e.target.matches && e.target.matches('td input[data-chg]')) {
+      var a = e.target, l = G.$$('td input[data-chg]', $('#view')).filter(function (x) { return ['data-chg', 'data-k', 'data-m'].every(function (k) { return x.getAttribute(k) === a.getAttribute(k); }); }), n = l[l.indexOf(a) + (e.shiftKey ? -1 : 1)];
+      e.preventDefault(); if (n) { n.focus(); n.select(); } else a.blur();
+    }
   });
   // Pertanyaan yang masih terbuka dianggap dijawab Batal
   function batalTanya() { var b = $('#modal:not(.hidden) [data-r="0"]'); if (b) b.click(); return !!b; }

@@ -72,9 +72,16 @@
   function tetap(j) { var o = {}; Object.keys(j.baru || {}).forEach(function (k) { if (!j.kolom.some(function (z) { return z.k === k; })) o[k] = j.baru[k]; }); return o; }
   function barisBaru(c, j) { var x = Object.assign({ i: '', n: '', lk: '', uk: '', q: '', s: '', h: '' }, j.baru), z = kenal(c, j, x.n); if (z) { x.h = x.h || z.h; x.s = x.s || z.s; } return x; }
   function baru(c, k) {
-    var j = jn(c, k || c.S.jns), p = j.gs && G.orang(((c.atur() || {}).ttd || {}).was);
+    var j = jn(c, k || c.S.jns), p = j.gs && G.orang((c.atur(G.today().slice(0, 7)).ttd || {}).was);
     return { jns: j.k, tgl: c.S.hari || G.today(), tgl2: '', jam: '', judul: '', keg: '', lok: j.lokAwal || '', fungsi: p ? p.fungsi : '', user: p ? p.nama : '', manual: false, hp: '', nomor: '', pic: '', zona: '', ket: '', l: [], b: j.lokasi ? [] : [barisBaru(c, j)] };
   }
+  // Isi awal reservasi baru yang mengikuti reservasi lama. Hasil, catatan, nomor surat, dan nomor resi tidak ikut
+  function turunan(c, r, tgl) {
+    var f = Object.assign(baru(c, r.jns), { tgl: tgl, manual: !G.orang(r.user) });
+    ['fungsi', 'user', 'hp', 'judul', 'keg', 'lok', 'pic', 'zona', 'jam'].forEach(function (k) { if (r[k]) f[k] = r[k]; });
+    ['l', 'b'].forEach(function (k) { if ((r[k] || []).length) f[k] = r[k].map(function (x) { return Object.assign({}, x, { r: undefined, no: undefined }); }); }); return f;
+  }
+  function pasangForm(c, f) { bersih(c); c.S.edit = null; c.S.jns = f.jns; c.S.f = f; }
   function baca(c) {
     var f = c.S.f; if (!$('#rsvForm')) return f;
     ['tgl', 'tgl2', 'jam', 'judul', 'keg', 'lok', 'hp', 'nomor', 'pic', 'zona', 'ket', 'fungsi'].forEach(function (k) { if ($('#r_' + k)) f[k] = G.val('r_' + k); });
@@ -159,7 +166,7 @@
   function tombol(c, r, penuh) {
     var ed = G.canEdit(), o = { cls: 'sm', id: r.id };
     return (ed && r.status === 'Terjadwal' ? G.btn('Selesai', 'rsv.hasil', { cls: 'sm success', id: r.id }) : '') + (ed && r.status === 'Selesai' ? G.btn('Ubah hasil', 'rsv.hasil', o) : '') + (aktif(r) ? G.btn('Copy', 'rsv.copy', o) + (penuh ? G.btn('PDF', 'rsv.pdf', o) : '') : '') +
-      (ed && penuh && aktif(r) ? G.btn('Ubah', 'rsv.ubahData', o) : '') + (ed && penuh ? r.status === 'Terjadwal' ? G.btn('Batalkan', 'rsv.batal', { cls: 'sm danger', id: r.id }) : G.btn('Jadwalkan lagi', 'rsv.jadwal', o) : '');
+      (ed && penuh && aktif(r) ? G.btn('Ubah', 'rsv.ubahData', o) : '') + (ed && penuh ? G.btn('Pakai lagi', 'rsv.salin', { cls: 'sm', id: r.id, title: 'Buat reservasi baru dengan isi yang sama' }) : '') + (ed && penuh ? r.status === 'Terjadwal' ? G.btn('Batalkan', 'rsv.batal', { cls: 'sm danger', id: r.id }) : G.btn('Jadwalkan lagi', 'rsv.jadwal', o) : '');
   }
   function lencana(r) { return telat(r) ? G.badge('Lewat jadwal', 'warn') : G.badge(r.status, { Selesai: 'ok', Batal: 'bad' }[r.status] || 'ro'); }
   function kartuHari(c) {
@@ -232,7 +239,7 @@
     function n(k, i, v, lb, ph) { return '<input class="input sm num" inputmode="decimal" data-h="' + k + '" data-n="' + i + '" value="' + (v ? G.nf(v) : '') + '" placeholder="' + (ph || '') + '" aria-label="' + esc(lb) + '">'; }
     if (j.lokasi && j.sat && r.l.length) h = '<div class="wide"><div class="fleet-fld"><span>Volume yang dikerjakan (' + j.sat + ')</span></div><div class="dipilih hasil">' + r.l.map(function (x, i) { return '<div><span>' + esc(x.n) + (x.v ? '<small class="muted">rencana ' + G.nf(x.v) + '</small>' : '') + '</span>' + n('r', i, x.r != null ? x.r : x.v, 'Volume ' + x.n) + '</div>'; }).join('') + '</div><p class="small muted ket2">Kosongkan lokasi yang belum dikerjakan.</p></div>';
     if (!j.lokasi) h = '<div class="wide"><div class="fleet-fld"><span>' + (j.harga ? 'Jumlah dan harga satuan' : 'Jumlah yang dikerjakan') + '</span></div><div class="dipilih hasil' + (j.harga ? ' dg' : '') + '">' + r.b.map(function (x, i) { return '<div><span>' + esc(j.txt ? j.txt(x, x.q) : x.n) + (x.lk && !j.txt ? '<small class="muted">' + esc(x.lk) + '</small>' : '') + '</span>' + n('r', i, x.r != null ? x.r : x.q, 'Jumlah ' + x.n, 'jumlah') + (j.harga ? n('h', i, x.h, 'Harga satuan ' + x.n, 'harga') : '') + (j.resi ? '<input class="input sm resi" data-h="no" data-n="' + i + '" value="' + esc(x.no || '') + '" placeholder="Nomor resi" aria-label="Nomor resi ' + esc(x.n) + '">' : '') + '</div>'; }).join('') + '</div></div>';
-    G.drawer((r.status === 'Selesai' ? 'Hasil pekerjaan No. ' : 'Selesaikan No. ') + r.no, esc(kepala(c, r) + ', ' + G.fmtShort(r.tgl)), '<form data-sub="rsv.hasilSimpan" data-id="' + esc(r.id) + '"><div class="fleet-form">' + w('Tanggal selesai', G.inp('h_tgl', t, { type: 'date', attr: 'required' })) + w('Diperiksa oleh', G.inp('h_oleh', s.oleh || (c.atur().ttd || {}).was || G.me())) + h +
+    G.drawer((r.status === 'Selesai' ? 'Hasil pekerjaan No. ' : 'Selesaikan No. ') + r.no, esc(kepala(c, r) + ', ' + G.fmtShort(r.tgl)), '<form data-sub="rsv.hasilSimpan" data-id="' + esc(r.id) + '"><div class="fleet-form">' + w('Tanggal selesai', G.inp('h_tgl', t, { type: 'date', attr: 'required' })) + w('Diperiksa oleh', G.inp('h_oleh', s.oleh || (c.atur(r.tgl.slice(0, 7)).ttd || {}).was || G.me())) + h +
       (j.foto ? w('Foto sebelum, sedang, dan sesudah', G.sel('h_foto', [['', 'Belum lengkap'], ['1', 'Sudah lengkap']], s.foto ? '1' : ''), 'wide') : '') + w('Catatan hasil', G.inp('h_ket', s.ket), 'wide') + '<div class="fleet-actions"><button class="btn primary" type="submit">' + (r.status === 'Selesai' ? 'Simpan hasil' : 'Simpan dan tandai selesai') + '</button></div></div></form>');
   }
   async function hasilSimpan(el) {
@@ -244,9 +251,8 @@
     o[k] = a; if (!(await tulis(c, ganti(c, r, o), 'No. ' + r.no + ' selesai'))) return; G.closeDrawer(); G.bacaIsian(G.route());
     // Yang belum dikerjakan disiapkan di form, tinggal pilih tanggal barunya
     if (baru1 && ss.length && await G.ask('Jadwalkan yang belum dikerjakan?', '<p>' + ss.length + (j.lokasi ? ' lokasi' : ' baris') + ' belum dikerjakan: ' + esc(ss.slice(0, 5).map(function (x) { return x.n; }).join(', ')) + (ss.length > 5 ? ', dan lainnya' : '') + '.</p>', 'Siapkan reservasi')) {
-      var f = Object.assign(baru(c, r.jns), { tgl: G.addDays(G.today(), 1), manual: !G.orang(r.user), ket: 'Lanjutan reservasi No. ' + r.no }); ['fungsi', 'user', 'hp', 'judul', 'keg', 'lok', 'pic', 'zona', 'jam'].forEach(function (z) { if (r[z]) f[z] = r[z]; });
       if (!(await G.bolehTimpa(c.id))) return G.render();
-      f[k] = ss.map(function (x) { var y = Object.assign({}, x); delete y.r; return y; }); bersih(c); c.S.edit = null; c.S.jns = r.jns; c.S.f = f; if (G.route() !== c.id) { location.hash = '#/' + c.id; return; }
+      o = {}; o[k] = ss; pasangForm(c, Object.assign(turunan(c, Object.assign({}, r, o), G.addDays(G.today(), 1)), { ket: 'Lanjutan reservasi No. ' + r.no })); if (G.route() !== c.id) { location.hash = '#/' + c.id; return; }
     }
     return G.render();
   }
@@ -303,7 +309,7 @@
 
   // ---------- Dokumen ----------
   async function dokumen(c, r) {
-    await G.mod.kontrak.muat(); var j = jn(c, r.jns), a = c.atur() || {}, t = a.ttd || {}, k = G.mod.kontrak.satu(a.k) || {}, m = DB.peek('master') || {}, d = { no: r.nomor || '        ', tgl: r.tgl, vendor: k.vendor || '', dir: k.dir || '', kode: (m.rapat || {}).kode || '', was: t.was || '', jab: t.jab || '', minta: r.user, jabMinta: r.user === t.was ? t.jab : (G.orang(r.user) || {}).jabatan || r.fungsi, file: c.nama + ' No ' + r.no + ' ' + r.tgl };
+    await G.mod.kontrak.muat(); var j = jn(c, r.jns), a = c.atur(r.tgl.slice(0, 7)), t = a.ttd || {}, k = G.mod.kontrak.satu(a.k) || {}, m = DB.peek('master') || {}, d = { no: r.nomor || '        ', tgl: r.tgl, vendor: k.vendor || '', dir: k.dir || '', kode: (m.rapat || {}).kode || '', was: t.was || '', jab: t.jab || '', minta: r.user, jabMinta: r.user === t.was ? t.jab : (G.orang(r.user) || {}).jabatan || r.fungsi, file: c.nama + ' No ' + r.no + ' ' + r.tgl };
     return j.pdf(r, d);
   }
   // Isi umum Surat Perintah Pelaksanaan Pekerjaan. Lokasi diberi kolom paraf untuk verifikasi di lapangan
@@ -315,7 +321,7 @@
   }
   // Laporan bulanan: semua reservasi bulan itu yang tidak batal, satu baris per reservasi
   async function laporan(c, bln) {
-    await G.mod.kontrak.muat(); var l = saring(c, bln).filter(aktif).reverse(), a = c.atur() || {}, t = a.ttd || {}, k = G.mod.kontrak.satu(a.k) || {}, zn = c.jenis.some(function (j) { return j.zona; }), ft = c.jenis.some(function (j) { return j.foto; }), pc = c.jenis.some(function (j) { return j.pic; });
+    await G.mod.kontrak.muat(); var l = saring(c, bln).filter(aktif).reverse(), a = c.atur(bln), t = a.ttd || {}, k = G.mod.kontrak.satu(a.k) || {}, zn = c.jenis.some(function (j) { return j.zona; }), ft = c.jenis.some(function (j) { return j.foto; }), pc = c.jenis.some(function (j) { return j.pic; });
     if (!l.length) return G.toast('Tidak ada data untuk dicetak', true);
     return G.pdfTabel({ file: 'Laporan ' + c.nama + ' ' + bln, judul: ['LAPORAN BULANAN ' + c.nama.toUpperCase()], info: [['Pekerjaan', k.judul || c.nama], ['Perusahaan', k.vendor || '-'], ['Nomor kontrak', k.no || '-'], ['Periode', G.monthName(bln)]],
       kolom: [['No.', 28, 'c'], ['Tanggal', 62], ['Pekerjaan', 130], ['Rincian', 210], ['Lokasi / kegiatan', 120]].concat(zn ? [['Zona', 32, 'c']] : [], pc ? [['Petugas', 74]] : [], [['Peminta', 92], ['Status', 58, 'c']], ft ? [['Foto', 48, 'c']] : []),
@@ -323,19 +329,24 @@
       ttd: [[k.vendor || 'Pelaksana', '', k.dir, k.dir ? 'Direktur' : ''], ['Pengawas', '', t.was, t.jab]] });
   }
   // SPK bulanan: surat perintah kerja satu bulan penuh, mengacu ke kontrak yang dipilih di pengaturan menu.
-  // Isian yang tidak berubah tiap bulan disimpan di master.spk[menu], alamat kantor di master.spk.kop
+  // Isian yang diubah dari bawaannya disimpan di master.spk[menu], alamat kantor di master.spk.kop. Yang tidak diubah mengikuti
+  // kontrak bulan itu, jadi nomor kontrak dan nama perusahaannya ikut berganti saat kontraknya berganti
   var ISI = [['acu', 'Mengacu', 'wide'], ['kpd', 'Ditujukan kepada', 'wide'], ['nm', 'Penanda tangan'], ['jab', 'Jabatan penanda tangan'], ['dir', 'Direksi pekerjaan'], ['koor', 'Koordinator pekerjaan'], ['was', 'Pengawas pekerjaan', 'wide']];
   function kodeSurat() { return ((DB.peek('master') || {}).rapat || {}).kode || ''; }
+  function bawaanSpk(c, bln) {
+    var a = c.atur(bln), t = a.ttd || {}, k = G.mod.kontrak.satu(a.k) || {};
+    return { acu: 'Kontrak no. ' + (k.no || ''), kpd: 'Direktur Utama ' + (k.vendor || ''), nm: (c.spkWas && t.was) || '', jab: c.spkWas ? t.jab || '' : 'Asst. Manager General Service', dir: 'Manager Rantau Field', koor: 'Asst. Man. General Service', was: t.jab || '', alm: '' };
+  }
   async function spkForm(c, bln) {
-    await G.mod.kontrak.muat(); var a = c.atur() || {}, t = a.ttd || {}, k = G.mod.kontrak.satu(a.k), m = (DB.peek('master') || {}).spk || {}, w = G.fld; if (!k) return G.toast('Kontrak belum dipilih. Buka tab Rekap, lalu tombol pengaturan di bawahnya.', true);
-    var s = Object.assign({ acu: 'Kontrak no. ' + (k.no || ''), kpd: 'Direktur Utama ' + (k.vendor || ''), nm: c.spkWas ? t.was : '', jab: c.spkWas ? t.jab : 'Asst. Manager General Service', dir: 'Manager Rantau Field', koor: 'Asst. Man. General Service', was: t.jab, alm: '' }, m[c.id]);
+    await G.mod.kontrak.muat(); var k = G.mod.kontrak.satu(c.atur(bln).k), m = (DB.peek('master') || {}).spk || {}, w = G.fld; if (!k) return G.toast('Kontrak belum dipilih. Buka tab Rekap, lalu tombol pengaturan di bawahnya.', true);
+    var s = Object.assign(bawaanSpk(c, bln), m[c.id]);
     function area(id, v) { return '<textarea class="input" id="' + id + '" rows="3">' + esc(v || '') + '</textarea>'; }
     G.drawer('SPK ' + G.monthName(bln), esc(k.nama), '<form data-sub="rsv.spk" data-v="' + bln + '"><div class="fleet-form">' + w('Nomor surat', G.inp('p_no', '', { ph: 'Boleh dikosongkan' }), '', 'Angka di depan /' + esc(kodeSurat()) + '/' + bln.slice(0, 4) + '-S0') + w('Tanggal surat', G.inp('p_tgl', G.today(), { type: 'date', attr: 'required' })) + ISI.map(function (x) { return w(x[1], G.inp('p_' + x[0], s[x[0]]), x[2]); }).join('') + w('Alamat perusahaan pelaksana', area('p_alm', s.alm), 'wide') + w('Alamat kantor di kaki surat', area('p_kop', m.kop), 'wide') +
       '<div class="fleet-actions"><button class="btn primary" type="submit">Unduh PDF SPK</button><span class="small muted">' + (c.spkRinci && c.spkRinci(bln) ? 'Rincian pekerjaan ' + G.monthName(bln) + ' ikut sebagai lampiran.' : 'Isian ini dipakai lagi bulan berikutnya.') + '</span></div></div></form>');
   }
   async function spk(c, bln) {
-    var k = G.mod.kontrak.satu((c.atur() || {}).k), l = (DB.peek('master') || {}).spk || {}, s = {}, kop = G.val('p_kop'), no = G.val('p_no'), tgl = G.val('p_tgl'); ISI.concat([['alm']]).forEach(function (x) { s[x[0]] = G.val('p_' + x[0]); });
-    if (G.canEdit() && (JSON.stringify(s) !== JSON.stringify(l[c.id]) || kop !== (l.kop || ''))) { if (!(await tulis(c, { master: function (m) { m.spk = Object.assign({}, m.spk, { kop: kop }); m.spk[c.id] = s; return m; } }, 'Isian SPK tersimpan'))) return; }
+    var k = G.mod.kontrak.satu(c.atur(bln).k), l = (DB.peek('master') || {}).spk || {}, s = {}, ub = {}, bw = bawaanSpk(c, bln), kop = G.val('p_kop'), no = G.val('p_no'), tgl = G.val('p_tgl'); ISI.concat([['alm']]).forEach(function (x) { var z = s[x[0]] = G.val('p_' + x[0]); if (z !== bw[x[0]].trim()) ub[x[0]] = z; });
+    if (G.canEdit() && (JSON.stringify(ub) !== JSON.stringify(l[c.id] || {}) || kop !== (l.kop || ''))) { if (!(await tulis(c, { master: function (m) { m.spk = Object.assign({}, m.spk, { kop: kop }); m.spk[c.id] = ub; return m; } }, 'Isian SPK tersimpan'))) return; }
     var awal = bln + '-01', akh = G.addDays(G.blnTambah(bln, 1) + '-01', -1);
     if (await G.pdfSpk(Object.assign({}, s, { file: 'SPK ' + c.nama + ' ' + bln, no: /\//.test(no) ? no : (no || '        ') + '/' + kodeSurat() + '/' + tgl.slice(0, 4) + '-S0', tgl: tgl, judul: k.judul || k.nama, awal: awal, akhir: akh, hari: G.diffDays(awal, akh) + 1, kop: kop, rinci: c.spkRinci ? c.spkRinci(bln) : null }))) G.closeDrawer();
   }
@@ -389,6 +400,12 @@
       c.S.asal = JSON.parse(JSON.stringify(c.S.f));
       G.closeDrawer(); if (G.route() === c.id) { segarForm(c); segarSisi(c); $('#rsvForm').scrollIntoView({ block: 'start' }); } else location.hash = '#/' + c.id;
     },
+    // Reservasi yang berulang, mis. babat di lokasi yang sama tiap dua minggu. Lama pengerjaannya ikut
+    salin: async function (el) {
+      var c = C(), r = satu(c, el.getAttribute('data-id')), t = G.today(), f; if (!r || !(await G.bolehTimpa(c.id))) return;
+      f = turunan(c, r, akhir(r) < t ? t : G.addDays(akhir(r), 1)); f.tgl2 = r.tgl2 ? G.addDays(f.tgl, G.diffDays(r.tgl, r.tgl2)) : ''; pasangForm(c, f); c.S.hari = f.tgl;
+      G.closeDrawer(); if (G.route() === c.id) { await muat(c); segarForm(c); segarSisi(c); $('#rsvForm').scrollIntoView({ block: 'start' }); } else location.hash = '#/' + c.id; G.toast('Periksa tanggalnya, lalu simpan');
+    },
     batal: function (el) { return status(el.getAttribute('data-id'), 'Batal'); }, jadwal: function (el) { return status(el.getAttribute('data-id'), 'Terjadwal'); },
     fStatus: function (el) { C().S.flt.status = el.getAttribute('data-v'); G.render(); }, fJenis: function (el) { C().S.flt.jns = el.value; G.render(); }, fFungsi: function (el) { C().S.flt.fungsi = el.value; G.render(); }, fCari: function (el) { C().S.flt.q = el.value; G.renderKeep(el); },
     excel: function () { return excel(C(), P.bln); }, rekapPdf: function () { var c = C(); return c.pdfBulan ? c.pdfBulan(P.bln) : laporan(c, P.bln); },
@@ -411,7 +428,7 @@
     }
   });
 
-  // c: { id, nama, ket, jenis, area, data, atur(), lokasi(), lokasiBaru(area), info(f, j), tautan, pdfBulan(bln), spkRinci(bln), spkWas, riwayat() }
+  // c: { id, nama, ket, jenis, area, data, atur(bln), lokasi(), lokasiBaru(area), info(f, j), tautan, pdfBulan(bln), spkRinci(bln), spkWas, riwayat() }
   //   riwayat() mengisi bagiannya di Riwayat Pelayanan: { ket: keterangan di bawah nama bulan, tab: pilihan dan tombol, isi }
   //   jenis: [{ k, t, lokasi | barisT + kolom, area, sat, penuh, judul, keg, lok, jam, zona, pic, foto, gs, harga, resi, jeda, kepala(r), txt(x, q), pdf(r, d) }]
   G.rsv = {
