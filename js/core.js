@@ -49,11 +49,12 @@
   G.val = function (id) { var e = document.getElementById(id); return e ? (e.type === 'checkbox' ? e.checked : e.value.trim()) : ''; };
   G.btn = function (label, act, o) { o = o || {}; return '<button type="button" class="btn ' + (o.cls || '') + '" data-act="' + act + '"' + (o.id ? ' data-id="' + esc(o.id) + '"' : '') + (o.v != null ? ' data-v="' + esc(o.v) + '"' : '') + (o.title ? ' title="' + esc(o.title) + '"' : '') + (o.dis ? ' disabled' : '') + '>' + (o.ico || '') + label + '</button>'; };
   G.kpi = function (k, v, s, act, val, on) {
-    return '<div class="kpi' + (act ? ' kpi-click' + (on ? ' on' : '') : '') + '"' + (act ? ' role="button" tabindex="0" data-act="' + act + '" data-v="' + esc(val) + '"' : '') + '><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div><div class="s">' + esc(s || '') + '</div></div>';
+    return '<div class="kpi' + (act ? ' kpi-click' + (on ? ' on' : '') : '') + '"' + (act ? ' role="button" tabindex="0" data-act="' + act + '" data-v="' + esc(val) + '"' : '') + '><div class="k">' + esc(k) + '</div><div class="v' + (String(v).length > 8 ? ' pj' : '') + '">' + esc(v) + '</div><div class="s">' + esc(s || '') + '</div></div>';
   };
   G.chips = function (list, cur, act) {
     return '<div class="chips">' + list.map(function (t) { return '<button type="button" class="chip-toggle' + (t[0] === cur ? ' on' : '') + '" data-act="' + act + '" data-v="' + esc(t[0]) + '" aria-pressed="' + (t[0] === cur) + '">' + esc(t[1]) + (t[2] != null ? ' <span class="chip-n">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div>';
   };
+  G.nol = '<span class="nol">-</span>'; // sel tanpa isi, di HP barisnya tidak ditampilkan
   G.badge = function (t, c) { return '<span class="badge ' + (c || '') + '">' + esc(t) + '</span>'; };
   G.empty = function (t, s) { return '<div class="empty"><h3>' + esc(t) + '</h3><p>' + esc(s || '') + '</p></div>'; };
   // rows: { c: [isi sel] } atau { grup: judul kelompok }. kaki: baris jumlah di bawah tabel, tiap baris = daftar isi sel
@@ -94,12 +95,14 @@
   };
 
   // ---------- Toast, loading, konfirmasi, drawer ----------
-  G.toast = function (msg, bad) {
+  // aksi: { l: tulisan tombol, fn } untuk satu tombol di dalam pemberitahuan
+  G.toast = function (msg, bad, aksi) {
     var box = G.$('#toasts'), t = document.createElement('div');
     t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg; t.setAttribute('role', bad ? 'alert' : 'status');
     while (box.children.length >= 2) box.firstChild.remove();
+    if (aksi) { var b = document.createElement('button'); b.type = 'button'; b.textContent = aksi.l; b.onclick = function () { t.remove(); aksi.fn(); }; t.classList.add('aksi'); t.appendChild(b); }
     box.appendChild(t);
-    setTimeout(function () { t.remove(); }, bad ? 7000 : 3000);
+    setTimeout(function () { t.remove(); }, bad ? 7000 : aksi ? 8000 : 3000);
   };
   G.loading = function (msg) {
     var el = G.$('#loading');
@@ -126,6 +129,8 @@
   };
   G.closeDrawer = function () { G.$('#drawer').classList.remove('open'); G.$('#drawer').setAttribute('aria-hidden', 'true'); G.$('#scrim').classList.remove('open'); };
 
+  // Di HP, teks yang tersalin bisa langsung dikirim lewat WhatsApp atau aplikasi lain
+  function bagi(text) { return navigator.share && root.matchMedia('(pointer: coarse)').matches ? { l: 'Bagikan', fn: function () { navigator.share({ text: text }).catch(function () {}); } } : null; }
   G.copy = async function (text, msg) {
     var ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
@@ -133,22 +138,22 @@
       try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
       ta.remove();
     }
-    G.toast(ok ? (msg || 'Tersalin') : 'Browser menolak menyalin. Blok teksnya lalu salin manual.', !ok);
+    G.toast(ok ? (msg || 'Tersalin') : 'Browser menolak menyalin. Blok teksnya lalu salin manual.', !ok, bagi(text));
     return ok;
   };
   G.download = function (blob, name) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
   };
+  var skrip = {};
   G.script = function (src) {
-    return new Promise(function (resolve, reject) {
-      if (G.$('script[data-src="' + src + '"]')) return resolve();
-      var s = document.createElement('script'), isi = root.GS_BUNDLE && root.GS_BUNDLE[src]; s.setAttribute('data-src', src);
+    return skrip[src] || (skrip[src] = new Promise(function (resolve, reject) {
+      var s = document.createElement('script'), isi = root.GS_BUNDLE && root.GS_BUNDLE[src];
       if (isi) { s.textContent = isi(); document.head.appendChild(s); return resolve(); } // versi satu file
       s.src = src;
-      s.onload = resolve; s.onerror = function () { s.remove(); reject(new Error('Gagal memuat ' + src + '. Cek koneksi internet.')); };
+      s.onload = resolve; s.onerror = function () { s.remove(); delete skrip[src]; reject(new Error('Gagal memuat ' + src + '. Cek koneksi internet.')); };
       document.head.appendChild(s);
-    });
+    }));
   };
 
   // ---------- Angka, rupiah, dan bulan (YYYY-MM) ----------

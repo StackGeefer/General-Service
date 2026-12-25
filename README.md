@@ -53,6 +53,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Token GitHub hanya terbuka untuk peran Owner Utama, Co-Owner, dan Admin GS. Viewer tidak memegangnya.
 - Pesan commit dari website hanya berisi nama modul, tanpa nama orang.
 - Jangan pernah commit Excel, file cadangan, atau hasil `tools/satu-file.js` yang memuat data. Isinya tidak terenkripsi.
+- Pengaturan > Cadangan data mengunduh semua data dan memulihkannya. Sebelum dipulihkan, data yang sedang dipakai diunduh dulu sebagai pengaman.
 - Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan.
 - Harga satuan, nilai kontrak, nomor kontrak, dan nama vendor hanya ada di `data/`. Jangan menulisnya di kode, contoh isian, pesan commit, atau PR.
 
@@ -63,6 +64,12 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Satu kali simpan = satu commit. Bila ada yang menyimpan lebih dulu, perubahan dijalankan ulang di atas data terbaru.
 - Token yang ditolak GitHub tidak menutup website. Data tetap bisa dilihat dari salinan yang tayang, dan muncul pemberitahuan untuk memasang token baru.
 - Tab yang lama terbuka diberi tahu bila ada versi baru.
+
+## Tampilan HP
+
+- Tabel tampil sebagai kartu (`.stack` di `css/gs.css`). Keterangan kecil menyambung di baris yang sama, dan sel tanpa isi memakai `G.nol` supaya barisnya disembunyikan.
+- Tombol **Semua menu** membuka daftar menu lengkap beserta tautan ke website lain.
+- Sesudah **Copy**, pemberitahuannya punya tombol **Bagikan** untuk mengirim teks yang sama ke WhatsApp atau aplikasi lain. Teksnya tidak pernah dimasukkan ke alamat web.
 
 ## Pertama kali dipakai
 
