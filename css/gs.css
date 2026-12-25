@@ -3,6 +3,9 @@
 .nav-ext .ext { opacity: .6; }
 .input, .select, textarea.input { width: 100%; font-size: 14px; }
 .input[type="file"] { padding: 7px 9px; }
+/* Safari iPhone: kolom tanggal dan jam tetap setinggi kolom lain saat kosong, dan tidak melebar keluar */
+.input[type="date"], .input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; }
+.input::-webkit-date-and-time-value { min-width: 0; height: 1.5em; margin: 0; text-align: left; }
 textarea.input { resize: vertical; }
 .kpis { margin-bottom: 14px; }
 .kpi-click { text-align: left; }
@@ -92,6 +95,7 @@ tr.redup td { opacity: .55; }
 .jenis { margin-bottom: 16px; }
 .chip-toggle.lain { display: inline-flex; align-items: center; border-style: dashed; color: var(--brand); text-decoration: none; }
 .baris { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) 32px; gap: 8px; align-items: center; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line-2); }
+.baris > [data-k] { grid-column: span var(--w); }
 .baris .icon-btn { grid-column: 7; font-size: 20px; line-height: 1; padding: 5px; }
 #rBaris { margin-top: 6px; }
 .pilihan { display: flex; flex-direction: column; gap: 10px; }
@@ -293,7 +297,8 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
 
 /* HP: tabel menjadi kartu, semua kolom tetap terbaca */
 @media (max-width: 760px) {
-  .input, .select, textarea.input { font-size: 16px; }
+  /* Di bawah 16px, Safari iPhone memperbesar halaman tiap kali kolomnya disentuh */
+  .input, .select, textarea.input, .input.sm, .select.sm { font-size: 16px; }
   .btn, .chip-toggle { min-height: 40px; }
   .table-wrap:has(.stack) { border: 0; background: none; box-shadow: none; overflow: visible; }
   .stack thead { display: none; }
@@ -341,8 +346,10 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
   .item-row.bl [data-k="k"] { grid-column: 1 / -1; }
   .item-row.bl .sat { display: none; }
   .item-row.mn { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .item-row.mn [data-k="ke"] { grid-column: 1 / -1; }
   .dua { grid-template-columns: 1fr; }
   .baris { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+  .baris > [data-k] { grid-column: span var(--hp); }
   .baris .icon-btn { grid-column: 6; justify-self: end; }
   .dipilih.hasil.dg > div { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .dipilih.hasil.dg > div > span { grid-column: 1 / -1; }
@@ -396,4 +403,5 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
   .sidebar.buka .nav-group { display: block; grid-column: 1 / -1; padding: 10px 2px 2px; }
   .sidebar.buka .nav-ext { display: flex !important; }
 }
+.drawer:focus { outline: 0; }
 .drawer:not(.open) { box-shadow: none; visibility: hidden; transition: transform .25s ease, visibility 0s .25s; }

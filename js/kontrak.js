@@ -227,7 +227,7 @@
 
   // ---------- Cetak ----------
   function tabelR(k) {
-    var kum = 0; return hitung(k).l.map(function (r, i) { kum += r.nilai || 0; return [i + 1, G.monthName(r.bln), r.pr || '', r.ro || '', r.sa || '', r.inv || '', r.tglInv ? G.dmy(r.tglInv) : '', r.nilai || 0, k.nilai ? (r.nilai || 0) / k.nilai : '', kum, k.nilai ? kum / k.nilai : '', r.nihil ? 'Tidak ada pekerjaan' : r.ket || '']; });
+    var kum = 0; return hitung(k).l.map(function (r, i) { kum += r.nilai || 0; return [i + 1, G.monthName(r.bln), r.pr || '', r.ro || '', r.sa || '', r.inv || '', G.tglX(r.tglInv), r.nilai || 0, k.nilai ? (r.nilai || 0) / k.nilai : '', kum, k.nilai ? kum / k.nilai : '', r.nihil ? 'Tidak ada pekerjaan' : r.ket || '']; });
   }
   var KOL = [['No', 5], ['Bulan pekerjaan', 18], ['PR', 14], ['RO / PO', 14], ['SA', 16], ['Invoice', 24], ['Tanggal invoice', 13], ['Nilai tanpa PPN', 19, '#,##0'], ['%', 8, '0.00%'], ['Kumulatif', 19, '#,##0'], ['% kumulatif', 11, '0.00%'], ['Keterangan', 44]];
   function info(k) { var h = hitung(k); return [['Nomor kontrak', k.no], ['Pekerjaan', k.judul || k.nama], ['Pihak kedua', k.vendor], ['Masa kontrak', G.fmtDate(k.mulai) + ' sampai ' + (G.fmtDate(k.akhir) || '-')], ['Nilai kontrak', k.nilai ? G.rp(k.nilai) + (k.nilaiAwal && k.nilaiAwal !== k.nilai ? ' (nilai awal ' + G.rp(k.nilaiAwal) + ')' : '') : '-'], ['Total realisasi', G.rp(h.tot) + (k.nilai ? ' (' + G.pct(h.pk, 2) + ')' : '')], ['Sisa nilai kontrak', k.nilai ? G.rp(h.sisa) : '-']].concat(k.tkdn ? [['Komitmen TKDN', G.nf(k.tkdn) + '%']] : []); }
@@ -273,13 +273,13 @@
     },
     excel: function () {
       return G.excel('Monitoring Kontrak GS ' + G.today(), [{ nama: 'Kontrak', judul: 'MONITORING KONTRAK GENERAL SERVICE RANTAU FIELD', kolom: [['No', 5], ['Kontrak', 28], ['Nomor', 14], ['Vendor', 34], ['Mulai', 13], ['Berakhir', 13], ['Nilai kontrak', 19, '#,##0'], ['Realisasi', 19, '#,##0'], ['%', 8, '0.0%'], ['Sisa', 19, '#,##0'], ['Rata-rata 3 bulan', 17, '#,##0'], ['Perkiraan', 26], ['Perlu perhatian', 60]],
-        baris: ks().map(function (k, i) { var h = hitung(k); return [i + 1, k.nama, k.no, k.vendor, G.dmy(k.mulai), G.dmy(k.akhir), k.nilai || '', h.tot, k.nilai ? h.pk : '', k.nilai ? h.sisa : '', Math.round(h.rata), h.habis ? 'Nilai habis ' + G.monthName(h.habis) : h.ujung != null ? 'Cukup sampai berakhir' : '', perhatian(k, h).map(function (p) { return p[1]; }).join('. ')]; }) }].concat(ks().map(function (k) { return { nama: k.nama.replace(/[\\/*?:[\]]/g, ' '), judul: 'REALISASI ' + k.nama.toUpperCase(), info: info(k), kolom: KOL, baris: tabelR(k) }; })));
+        baris: ks().map(function (k, i) { var h = hitung(k); return [i + 1, k.nama, k.no, k.vendor, G.tglX(k.mulai), G.tglX(k.akhir), k.nilai || '', h.tot, k.nilai ? h.pk : '', k.nilai ? h.sisa : '', Math.round(h.rata), h.habis ? 'Nilai habis ' + G.monthName(h.habis) : h.ujung != null ? 'Cukup sampai berakhir' : '', perhatian(k, h).map(function (p) { return p[1]; }).join('. ')]; }) }].concat(ks().map(function (k) { return { nama: k.nama.replace(/[\\/*?:[\]]/g, ' '), judul: 'REALISASI ' + k.nama.toUpperCase(), info: info(k), kolom: KOL, baris: tabelR(k) }; })));
     },
     excel1: function (el) { var k = kb(el.getAttribute('data-id')); return G.excel('Realisasi ' + k.nama + ' ' + G.today(), [{ nama: 'Realisasi', judul: 'LAPORAN REALISASI PERJANJIAN', info: info(k), kolom: KOL, baris: tabelR(k), total: ['', 'Total realisasi', '', '', '', '', '', hitung(k).tot, '', '', '', ''] }]); },
     pdf: function (el) {
       var k = kb(el.getAttribute('data-id')), h = hitung(k), pj = ((DB.peek('master') || {}).rapat || {}).proses || {};
       return G.pdfTabel({ file: 'Laporan Realisasi ' + k.nama + ' ' + G.today(), judul: ['LAPORAN REALISASI PERJANJIAN'], info: info(k), kolom: [['No', 22, 'c'], ['Bulan pekerjaan', 74], ['PR', 58], ['RO / PO', 58], ['SA', 60], ['Nomor invoice', 92], ['Tgl invoice', 52], ['Nilai tanpa PPN', 82, 'r'], ['%', 36, 'r'], ['Kumulatif', 86, 'r'], ['% kum.', 40, 'r'], ['Keterangan', 108]],
-        baris: tabelR(k).map(function (r) { r[7] = G.nf(r[7]); r[8] = r[8] === '' ? '' : G.pct(r[8], 2); r[9] = G.nf(r[9]); r[10] = r[10] === '' ? '' : G.pct(r[10], 2); r[11] = /^Kertas Kerja/.test(r[11]) ? '' : r[11]; return r; }),
+        baris: tabelR(k).map(function (r) { r[6] = G.dmy(r[6].tgl); r[7] = G.nf(r[7]); r[8] = r[8] === '' ? '' : G.pct(r[8], 2); r[9] = G.nf(r[9]); r[10] = r[10] === '' ? '' : G.pct(r[10], 2); r[11] = /^Kertas Kerja/.test(r[11]) ? '' : r[11]; return r; }),
         total: [['Total realisasi', G.nf(h.tot), 7]].concat(k.nilai ? [['Sisa nilai kontrak', G.nf(h.sisa), 7]] : []), ttd: [['Pihak Pertama', '', pj.nama, pj.jab], ['Pihak Kedua', k.vendor, k.dir, k.dir ? 'Direktur' : '']] });
     },
     rkTh: function (el) { R.th = el.getAttribute('data-v'); G.render(); }, rkUsd: function (el) { R.usd = !!el.getAttribute('data-v'); G.renderKeep(); }, rkBuka: function (el) { bukaRk(el.getAttribute('data-id')); },

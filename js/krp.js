@@ -9,7 +9,11 @@
   function units() { return DB.peek('unit') || []; }
   function unit(id) { return units().filter(function (u) { return u.id === id; })[0]; }
   function drivers() { return (DB.peek('master') || {}).driver || []; }
-  function driver(n) { return drivers().filter(function (d) { return d.nama === n; })[0]; }
+  function driver(n) { var a = drivers().filter(function (d) { return d.nama === n; }); return a.filter(function (d) { return d.aktif !== false; })[0] || a[0]; }
+  // Driver tetap unit itu, tanpa yang sudah dinonaktifkan
+  function driverUnit(u) { return u ? u.driver.filter(function (n) { return (driver(n) || {}).aktif !== false; }) : []; }
+  // Jam tugas lain di tanggal itu, per unit dan per driver: { 'RTU-51': '07.00, 13.00' }
+  function tugas(t) { var o = {}; daftar(t || G.today()).forEach(function (r) { if (r.id !== K.edit) [r.unit, r.driver].forEach(function (k) { if (k) o[k] = (o[k] ? o[k] + ', ' : '') + r.jam.replace(':', '.'); }); }); return o; }
   function sebutan(p, nama, fungsi) { return p && p.sebut ? p.sebut : nama ? nama + (fungsi ? ' (' + fungsi + ')' : '') : ''; }
   function rute(f) { var a = [f.asal, f.tujuan].concat(f.balik ? [f.asal] : []); return a.filter(Boolean).join(' - '); }
   function nopolOf(u) { return u ? (u.kondisi !== 'Operasi' && u.ganti ? u.ganti : u.nopol) : ''; }
@@ -44,20 +48,22 @@
     return f;
   }
   function unitOpts() {
-    function lab(u) { return [u.id, u.id + ' · ' + nopolOf(u) + ' · ' + u.jenis + (u.alokasi ? ' · ' + u.alokasi : '')]; }
-    var a = units().filter(function (u) { return u.aktif !== false; });
+    var a = units().filter(function (u) { return u.aktif !== false; }), s = tugas(K.f.tgl);
+    function lab(u) { return [u.id, u.id + ' · ' + nopolOf(u) + ' · ' + u.jenis + (u.alokasi ? ' · ' + u.alokasi : '') + (s[u.id] ? ' · tugas ' + s[u.id] : '')]; }
     return [['', 'Belum ditentukan']].concat([
-      { g: 'Siap jalan', o: a.filter(function (u) { return u.kondisi === 'Operasi'; }).map(lab) },
+      { g: 'Siap jalan', o: a.filter(function (u) { return u.kondisi === 'Operasi' && !s[u.id]; }).map(lab) },
+      { g: 'Sudah ada tugas di tanggal itu', o: a.filter(function (u) { return u.kondisi === 'Operasi' && s[u.id]; }).map(lab) },
       { g: 'Rusak, pakai mobil pengganti', o: a.filter(function (u) { return u.kondisi !== 'Operasi' && u.ganti; }).map(lab) },
       { g: 'Rusak, tanpa pengganti', o: a.filter(function (u) { return u.kondisi !== 'Operasi' && !u.ganti; }).map(lab) }].filter(function (g) { return g.o.length; }));
   }
   function driverOpts(u) {
-    var own = u ? u.driver : [], rest = drivers().filter(function (d) { return d.aktif !== false && own.indexOf(d.nama) < 0; }).map(function (d) { return d.nama; }).sort();
-    return [['', 'Belum ditentukan']].concat(own.length ? [{ g: 'Driver ' + u.id, o: own }] : [], [{ g: own.length ? 'Driver lain' : 'Semua driver', o: rest }]);
+    var s = tugas(K.f.tgl), own = driverUnit(u), rest = drivers().filter(function (d) { return d.aktif !== false && own.indexOf(d.nama) < 0; }).map(function (d) { return d.nama; }).sort();
+    function lab(n) { return [n, n + (s[n] ? ' · tugas ' + s[n] : '')]; }
+    return [['', 'Belum ditentukan']].concat(own.length ? [{ g: 'Driver ' + u.id, o: own.map(lab) }] : [], [{ g: own.length ? 'Driver lain' : 'Semua driver', o: rest.map(lab) }]);
   }
   function pilihUnit(f, id) {
     var u = unit(id); f.unit = id; f.nopol = nopolOf(u);
-    if (u) { if (u.driver.length) f.driver = u.driver[0]; } else f.driver = '';
+    if (u) f.driver = driverUnit(u)[0] || (u.driver.length ? '' : f.driver); else f.driver = '';
     f.hp = (driver(f.driver) || {}).hp || '';
   }
   function warn(f) {
@@ -65,6 +71,7 @@
     if (u && u.kondisi !== 'Operasi') w.push(u.ganti ? u.id + ' sedang rusak. Nomor polisi mobil pengganti (' + u.ganti + ') yang dipakai.' : u.id + ' tercatat rusak dan belum ada mobil pengganti.');
     var same = daftar(f.tgl || G.today()).filter(function (r) { return r.id !== K.edit; });
     same.forEach(function (r) {
+      if (f.user && f.tujuan && r.user === f.user && G.norm(r.tujuan) === G.norm(f.tujuan)) w.push('Sudah ada request ' + r.sebut + ' ke ' + r.tujuan + ' pukul ' + r.jam.replace(':', '.') + ' di tanggal ini.');
       if (f.unit && r.unit === f.unit) w.push(f.unit + ' sudah dipakai pukul ' + r.jam.replace(':', '.') + ' untuk ' + r.sebut + ' (' + r.rute + ').');
       else if (f.driver && r.driver === f.driver) w.push(f.driver + ' sudah bertugas pukul ' + r.jam.replace(':', '.') + ' dengan ' + (r.unit || 'unit lain') + '.');
     });
@@ -113,6 +120,11 @@
     v.innerHTML = '<div class="fleet-grid">' + (G.canEdit() ? form() : '') + '<div class="fleet-side">' + kartuHari() + '</div></div>';
   }
   function segarHari() { var e = $('#krpHari'); if (e) e.outerHTML = kartuHari(); }
+  // Tanda tugas di pilihan kendaraan dan driver mengikuti tanggal yang dipilih. Pilihan yang sedang dibuka tidak diganggu
+  function segarPilihan() {
+    [['#k_unit', unitOpts(), K.f.unit], ['#k_driver', driverOpts(unit(K.f.unit)), K.f.driver]].forEach(function (x) { var e = $(x[0]); if (e && e !== document.activeElement) e.innerHTML = G.opts(x[1], x[2]); });
+    if ($('#k_warn')) $('#k_warn').innerHTML = warn(K.f);
+  }
   function segarForm() { var e = $('#krpForm'); if (e) G.tukar(e, form()); }
   function cari(id) { return termuat().filter(function (r) { return r.id === id; })[0]; }
 
@@ -240,8 +252,8 @@
   async function excel() {
     var rows = saring().slice().reverse(); if (!rows.length) return G.toast('Tidak ada data untuk diexport', true);
     var nm = nmBulan(), ak = rows.filter(AKTIF);
-    await G.excel('Request KRP ' + nm, [{ nama: 'Request KRP', judul: 'REQUEST KENDARAAN KRP - ' + nm.toUpperCase(), kolom: [['No', 5], ['Tanggal', 18], ['Pukul', 8], ['Fungsi', 11], ['Nama User', 28], ['Melayani', 22], ['Keperluan', 30], ['Rute', 30], ['Penumpang', 11], ['Unit', 10], ['No. Polisi', 13], ['Driver', 22], ['No. HP', 16], ['Status', 12], ['Catatan', 26]],
-      baris: rows.map(function (r, i) { return [i + 1, G.fmtDate(r.tgl), r.jam.replace(':', '.'), r.fungsi, r.user, r.sebut, r.keperluan, r.rute, +r.pax || '', r.unit, r.nopol, r.driver, G.hp(r.hp), r.status, r.catatan]; }) }].concat(ak.length ? REKAP.map(function (z) {
+    await G.excel('Request KRP ' + nm, [{ nama: 'Request KRP', judul: 'REQUEST KENDARAAN KRP - ' + nm.toUpperCase(), kolom: [['No', 5], ['Tanggal', 13], ['Pukul', 8], ['Fungsi', 11], ['Nama User', 28], ['Melayani', 22], ['Keperluan', 30], ['Rute', 30], ['Penumpang', 11], ['Unit', 10], ['No. Polisi', 13], ['Driver', 22], ['No. HP', 16], ['Status', 12], ['Catatan', 26]],
+      baris: rows.map(function (r, i) { return [i + 1, G.tglX(r.tgl), r.jam.replace(':', '.'), r.fungsi, r.user, r.sebut, r.keperluan, r.rute, +r.pax || '', r.unit, r.nopol, r.driver, G.hp(r.hp), r.status, r.catatan]; }) }].concat(ak.length ? REKAP.map(function (z) {
       return { nama: 'Per ' + z[0], judul: 'PERJALANAN PER ' + z[0].toUpperCase() + ' - ' + nm.toUpperCase(), kolom: [['No', 5], [z[0], 30], ['Perjalanan', 13, '#,##0'], ['Porsi', 10, '0.0%']], baris: per(ak, z[1]).map(function (a, i) { return [i + 1, a[0], a[1], a[1] / ak.length]; }), total: ['', 'Jumlah', ak.length, ''] };
     }) : []));
   }
@@ -252,7 +264,7 @@
   }
   G.formulir('krp', {
     ambil: isian, pasang: function (d) { K.f = d.f; K.edit = d.edit; K.asal = d.asal; K.hari = d.hari; },
-    segar: async function () { await muat(K.hari); segarHari(); if ($('#k_warn')) $('#k_warn').innerHTML = warn(K.f); },
+    segar: async function () { await Promise.all([muat(K.hari), muat(K.f.tgl || K.hari)]); segarHari(); if ($('#krpForm')) segarPilihan(); },
     hari: function (lama, kini) { var ada = isian(); if (K.bulan === bln(lama)) K.bulan = bln(kini); if (K.hari !== lama) return; K.hari = kini; if (K.f && !ada) K.f = baru(); }
   });
   G.routes.krp = { t: 'Kendaraan KRP', s: 'Request kendaraan dan daftar harian', need: ['master', 'unit'], view: view };
@@ -263,7 +275,7 @@
     // Dipakai Beranda
     muat: muatDekat, hari: daftar, lewat: function () { return lewat(termuat()); }, nanti: function (a, b) { return termuat().filter(function (r) { return AKTIF(r) && r.tgl >= a && r.tgl <= b; }); }, simHabis: function (r) { var d = driver(r.driver); return d && d.sim && d.sim < r.tgl ? d.sim : ''; },
     keHari: function (el) { K.hari = el.getAttribute('data-v') || G.today(); location.hash = '#/krp'; }, lihatLewat: function () { var l = lewat(termuat()).map(function (r) { return bln(r.tgl); }).sort(); K.bulan = G.uniq(l).length > 1 && l[0].slice(0, 8) === l[l.length - 1].slice(0, 8) ? l[0].slice(0, 8) : l[0]; K.rt = 'daftar'; K.flt = { status: 'lewat', fungsi: '', unit: '', q: '' }; location.hash = '#/krp-riwayat'; }, selesaiLewat: function () { return selesaikan(lewat(termuat())); },
-    ubah: function (el) { var f = bacaForm(); $('#k_rute').textContent = f.tujuan ? rute(f) : ''; $('#k_warn').innerHTML = warn(f); if (el.id === 'k_tgl' && f.tgl) muat(f.tgl).then(function () { if ($('#k_warn')) $('#k_warn').innerHTML = warn(K.f); }).catch(function (e) { G.toast(e.message, true); }); },
+    ubah: function (el) { var f = bacaForm(); $('#k_rute').textContent = f.tujuan ? rute(f) : ''; $('#k_warn').innerHTML = warn(f); if (el.id === 'k_tgl' && f.tgl) muat(f.tgl).then(function () { if ($('#krpForm')) segarPilihan(); }).catch(function (e) { G.toast(e.message, true); }); },
     fungsi: function (el) { var f = bacaForm(); f.fungsi = el.value; f.user = ''; if (f.sebutAuto) f.sebut = ''; f.manual = f.fungsi !== '' && !G.pekerja(f.fungsi).length; segarForm(); },
     user: function (el) {
       var f = bacaForm();

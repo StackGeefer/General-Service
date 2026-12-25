@@ -47,8 +47,8 @@
     try {
       var u8 = await DB.doc(id); await G.script('vendor/pdf.min.js');
       root.pdfjsLib.GlobalWorkerOptions.workerSrc = root.GS_BUNDLE ? URL.createObjectURL(new Blob([root.GS_BUNDLE['vendor/pdf.worker.min.js']()], { type: 'text/javascript' })) : 'vendor/pdf.worker.min.js';
-      w.innerHTML = '<div class="viewer-bar"><b style="flex:1;min-width:0">' + esc(dok(id).judul) + '</b>' + G.btn('Unduh', 'tko.unduh', { cls: 'sm', id: id }) + G.btn('Tutup', 'tko.tutup', { cls: 'sm' }) + '</div><div class="pdf-pages" id="pdfPages"></div>';
-      w.classList.remove('hidden');
+      w.innerHTML = '<div class="viewer-bar"><b style="flex:1;min-width:0">' + esc(dok(id).judul) + '</b>' + G.btn('Unduh', 'tko.unduh', { cls: 'sm', id: id }) + G.btn('Tutup', 'app.closeDrawer', { cls: 'sm' }) + '</div><div class="pdf-pages" id="pdfPages"></div>';
+      w.classList.remove('hidden'); G.lapis();
       var box = $('#pdfPages'), pdf = await root.pdfjsLib.getDocument({ data: u8 }).promise, lebar = Math.min(900, box.clientWidth - 24);
       for (var i = 1; i <= pdf.numPages && !w.classList.contains('hidden'); i++) {
         var pg = await pdf.getPage(i), vp = pg.getViewport({ scale: 1 }), sc = lebar / vp.width, dpr = Math.min(2, root.devicePixelRatio || 1), c = document.createElement('canvas'); vp = pg.getViewport({ scale: sc * dpr });
@@ -60,7 +60,7 @@
   G.routes.tko = { t: 'TKO & Referensi', s: 'Dokumen acuan General Service', need: ['tko'], view: vTko };
   G.mod.tko = {
     buka: function (el) { return buka(el.getAttribute('data-id')); }, tutup: function () { $('#viewer').classList.add('hidden'); $('#viewer').innerHTML = ''; },
-    unduh: async function (el) { var id = el.getAttribute('data-id'); try { G.download(new Blob([await DB.doc(id)], { type: 'application/pdf' }), dok(id).judul.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf'); } catch (e) { G.toast(e.message, true); } },
+    unduh: async function (el) { var id = el.getAttribute('data-id'); try { G.download(new Blob([await DB.doc(id)], { type: 'application/pdf' }), dok(id).judul.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', 'Dokumen diunduh'); } catch (e) { G.toast(e.message, true); } },
     arsip: async function (el) { var id = el.getAttribute('data-id'); if (await G.ask('Arsipkan dokumen ini?', 'Dokumen tidak tampil lagi, tetapi filenya tetap tersimpan.', 'Arsipkan', true)) return tulis({ tko: function (l) { return l.map(function (d) { return d.id === id ? G.cap(Object.assign({}, d, { arsip: true })) : d; }); } }, 'Dokumen diarsipkan', 'dokumen'); },
     tambah: function () { G.drawer('Tambah dokumen', 'TKO & Referensi', '<form data-sub="tko.simpan"><div class="fleet-form">' + G.fld('File PDF', '<input class="input" type="file" id="t_file" accept="application/pdf" required>', 'wide', 'Maksimal 15 MB') + G.fld('Judul', G.inp('t_judul', '', { attr: 'required' }), 'wide') + G.fld('Kategori', G.sel('t_kat', ['TKO', 'Surat Edaran', 'TKI', 'Referensi'], 'TKO')) + G.fld('Nomor dokumen', G.inp('t_no', '')) + G.fld('Tanggal dokumen', G.inp('t_tgl', '', { type: 'date' })) + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>'); },
     simpan: async function () {

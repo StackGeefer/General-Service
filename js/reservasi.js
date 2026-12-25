@@ -94,7 +94,7 @@
     var z = kenal(c, j, x.i || x.n) || {}, kd = x.i || x.n;
     // Hasil dan nomor resi tidak punya kolom di form ini, jadi dititipkan di barisnya supaya tidak hilang saat disimpan
     return '<div class="baris"' + (kd ? ' data-hasil="' + esc(JSON.stringify({ kd: kd, n: x.n, r: x.r, no: x.no })) + '"' : '') + '>' + j.kolom.map(function (k) {
-      var v = x[k.k] == null ? '' : x[k.k], at = ' data-k="' + k.k + '" style="grid-column:span ' + k.w + '" aria-label="' + esc(k.t) + '" data-chg="rsv.baris"' + (k.num ? ' data-inp="rsv.ketik"' : '') + (k.k === 'h' && v && v === z.h ? ' data-auto="' + esc(G.nf(v)) + '"' : '');
+      var v = x[k.k] == null ? '' : x[k.k], at = ' data-k="' + k.k + '" style="--w:' + k.w + ';--hp:' + (k.hp || k.w) + '" aria-label="' + esc(k.t) + '" data-chg="rsv.baris"' + (k.num ? ' data-inp="rsv.ketik"' : '') + (k.k === 'h' && v && v === z.h ? ' data-auto="' + esc(G.nf(v)) + '"' : '');
       return k.o ? '<select class="select sm"' + at + '>' + G.opts(saran(k.o, v), v) + '</select>' : '<input class="input sm"' + at + ' value="' + esc(k.num && v !== '' ? G.nf(v) : v) + '" placeholder="' + esc(k.t) + '"' + (k.num ? ' inputmode="decimal"' : '') + (k.saran ? ' list="r_dl_' + k.k + '"' : '') + ' autocomplete="off">';
     }).join('') + '<button type="button" class="icon-btn" data-act="rsv.hapusBaris" aria-label="Hapus baris ini">×</button></div>';
   }
@@ -282,9 +282,9 @@
   function excel(c, bln) {
     var l = saring(c, bln).reverse(), nm = '#,##0.00', J = c.nama.toUpperCase() + ' ' + G.monthName(bln).toUpperCase(); if (!l.length) return G.toast('Tidak ada data untuk diexport', true);
     return G.excel('Reservasi ' + c.nama + ' ' + bln, [{ nama: 'Reservasi', judul: 'RESERVASI ' + J, kolom: [['No', 6], ['Tanggal', 13], ['Sampai', 13], ['Pukul', 8], ['Pekerjaan', 34], ['Kegiatan', 34], ['Lokasi', 34], ['Petugas', 20], ['Fungsi', 11], ['Peminta', 24], ['No. HP', 16], ['Nomor surat', 14], ['Status', 12], ['Tanggal selesai', 14], ['Diperiksa oleh', 20], ['Foto', 14], ['Catatan', 34]],
-      baris: l.map(function (r) { var s = r.status === 'Selesai' ? r.sls || {} : {}; return [r.no, G.dmy(r.tgl), G.dmy(r.tgl2), (r.jam || '').replace(':', '.'), kepala(c, r), r.keg || '', r.lok || '', r.pic || '', r.fungsi, r.user, G.hp(r.hp), r.nomor || '', r.status, G.dmy(s.tgl), s.oleh || '', r.status === 'Selesai' && jn(c, r.jns).foto ? s.foto ? 'Lengkap' : 'Belum lengkap' : '', [r.ket, s.ket].filter(Boolean).join('. ')]; }) },
+      baris: l.map(function (r) { var s = r.status === 'Selesai' ? r.sls || {} : {}; return [r.no, G.tglX(r.tgl), G.tglX(r.tgl2), (r.jam || '').replace(':', '.'), kepala(c, r), r.keg || '', r.lok || '', r.pic || '', r.fungsi, r.user, G.hp(r.hp), r.nomor || '', r.status, G.tglX(s.tgl), s.oleh || '', r.status === 'Selesai' && jn(c, r.jns).foto ? s.foto ? 'Lengkap' : 'Belum lengkap' : '', [r.ket, s.ket].filter(Boolean).join('. ')]; }) },
     { nama: 'Rincian', judul: 'RINCIAN ' + J, kolom: [['No', 6], ['Tanggal', 13], ['Pekerjaan', 34], ['Lokasi atau barang', 48], ['Tujuan atau tempat', 34], ['Ukuran', 14], ['Rencana', 13, nm], ['Hasil', 13, nm], ['Satuan', 10], ['Harga satuan', 15, '#,##0'], ['Nilai', 17, '#,##0'], ['Nomor resi', 20], ['Status', 12]],
-      baris: l.reduce(function (a, r) { var j = jn(c, r.jns); return a.concat(baris(r).map(function (x) { return [r.no, G.dmy(r.tgl), kepala(c, r), x.n, x.lk || '', j.ukuran ? j.ukuran(x) : '', +(x.q != null ? x.q : x.v) || '', r.status === 'Selesai' ? isi(r, x) || '' : '', x.s || j.sat || '', j.harga ? x.h || '' : '', j.harga ? Math.round(isi(r, x) * (x.h || 0)) || '' : '', x.no || '', r.status]; })); }, []) }]);
+      baris: l.reduce(function (a, r) { var j = jn(c, r.jns); return a.concat(baris(r).map(function (x) { return [r.no, G.tglX(r.tgl), kepala(c, r), x.n, x.lk || '', j.ukuran ? j.ukuran(x) : '', +(x.q != null ? x.q : x.v) || '', r.status === 'Selesai' ? isi(r, x) || '' : '', x.s || j.sat || '', j.harga ? x.h || '' : '', j.harga ? Math.round(isi(r, x) * (x.h || 0)) || '' : '', x.no || '', r.status]; })); }, []) }]);
   }
 
   // ---------- Riwayat Pelayanan ----------
