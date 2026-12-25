@@ -4,7 +4,7 @@
  */
 (function (root) {
   'use strict';
-  var G = root.GS, esc = G.esc, AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), HURUF = AZ.concat(AZ.map(function (a) { return 'A' + a; })), SEMUA = 'Centang semua', KOSONG = 'Kosongkan', pilih = null;
+  var G = root.GS, esc = G.esc, AZ = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split(''), HURUF = AZ.concat(AZ.map(function (a) { return 'A' + a; })), SEMUA = 'Centang semua', KOSONG = 'Kosongkan', pilih = null, sumber = null;
 
   function beda(a, b) { return G.norm(a) !== G.norm(b); }
   function jadi(k, a, b) { return k + ' ' + (a ? a + ' menjadi ' : '') + (b || 'dikosongkan'); }
@@ -49,7 +49,7 @@
   function hitung(a) { return a.filter(function (x) { return x[0].length; }).map(function (x) { return x[0].length + ' ' + x[1]; }).join(', '); }
   async function tulis(ch, label, msg) {
     G.loading('Menyimpan…');
-    try { await DB.save(ch, label); G.closeDrawer(); G.toast(msg); G.render(); } catch (e) { G.toast('Belum tersimpan. ' + e.message, true); } finally { G.loading(false); }
+    try { await DB.save(ch, label); G.closeDrawer(); G.toast(msg); G.render(); return true; } catch (e) { G.toast('Belum tersimpan. ' + e.message, true); return false; } finally { G.loading(false); }
   }
   function perId(l) { var o = {}; l.forEach(function (x) { o[x.id] = x; }); return o; }
   // Pasangkan isi file dengan data sekarang. Aturan yang paling ketat dipakai lebih dulu, yang masih aktif didahulukan
@@ -178,6 +178,8 @@
     if (!u && !d) throw new Error('File ini tidak berisi daftar kendaraan atau driver. Kolom yang dicari: No. Lambung dan Kondisi Mobil, atau Name, PhoneNum, dan SimExpiryDate.');
     return { u: u ? u.l : [], d: d ? d.l : [], sheet: u && bk.length > 1 && tglSheet(u.sheet) ? u.sheet : '' };
   }
+  // Tanggal file vendor yang terakhir dimasukkan, supaya terlihat seberapa baru kondisi kendaraannya
+  function catatSumber(m) { if (sumber) m.armada = G.cap({ tgl: sumber.tgl }); return m; }
   Object.assign(G.mod.krp, {
     uImpor: async function (el) {
       var x = await bukaFile(el, bacaArmada), m = DB.peek('master') || {}, isi = [], o, kel; if (!x) return;
@@ -188,22 +190,23 @@
       kel = [{ k: 'ubaru', judul: 'Kendaraan baru', l: o.ubaru, on: true, isi: tu }, { k: 'uubah', judul: 'Kendaraan yang berubah', l: o.uubah, on: true, isi: tu },
         { k: 'utidak', judul: 'Kendaraan yang tidak ada di Excel', l: o.utidak, ket: 'Centang yang sudah tidak dipakai. Unitnya tidak muncul lagi di pilihan, tetapi datanya tetap tersimpan.', isi: function (u) { return [u.id, gab([u.nopol, u.jenis, u.alokasi])]; } },
         { k: 'dbaru', judul: 'Driver baru', l: o.dbaru, on: true, isi: td }, { k: 'dubah', judul: 'Driver yang berubah', l: o.dubah, on: true, isi: td }, { k: 'dtidak', judul: 'Driver yang tidak ada di Excel', l: o.dtidak, ket: 'Centang yang sudah tidak bertugas. Datanya tetap tersimpan.', isi: td }];
-      if (!kel.some(function (g) { return g.l.length; })) return G.toast('Tidak ada perubahan. ' + isi.join(' dan ') + ' di file ini sudah sama.');
+      sumber = x.u.length && x.sheet ? { tgl: tglSheet(x.sheet) } : null;
+      if (!kel.some(function (g) { return g.l.length; })) { isi = 'Tidak ada perubahan. ' + isi.join(' dan ') + ' di file ini sudah sama.'; return sumber && sumber.tgl > ((m.armada || {}).tgl || '') ? tulis({ master: catatSumber }, 'data kendaraan', isi) : G.toast(isi); }
       tinjau('Perbarui Data Kendaraan', x.file + (x.sheet ? ', sheet ' + x.sheet : '') + ', ' + isi.join(' dan '), 'krp.uTerapkan', kel);
     },
-    uTerapkan: function () {
+    uTerapkan: async function () {
       var c = pilih(), ch = {}, t = hitung([[c.ubaru.concat(c.dbaru), 'ditambahkan'], [c.uubah.concat(c.dubah), 'diperbarui'], [c.utidak.concat(c.dtidak), 'dinonaktifkan']]), nm = G.uniq(c.ubaru.reduce(function (a, x) { return a.concat(x.isi.driver); }, c.uubah.reduce(function (a, x) { return a.concat(x.b.driver || []); }, []))).filter(function (n) { return !((DB.peek('master') || {}).driver || []).some(function (d) { return !beda(d.nama, n); }); }); if (!t) return G.toast('Belum ada yang dicentang', true);
       if (c.ubaru.length || c.uubah.length || c.utidak.length) ch.unit = function (l) {
         var id = perId(l); c.uubah.forEach(function (x) { if (id[x.id]) G.cap(Object.assign(id[x.id], x.b, { aktif: true })); }); c.utidak.forEach(function (x) { if (id[x.id]) G.cap(id[x.id]).aktif = false; });
         return l.concat(c.ubaru.filter(function (x) { return !id[x.id]; }).map(function (x) { return G.cap(Object.assign({}, x.isi)); }));
       };
       // Driver baru yang hanya tertulis di daftar kendaraan ikut didaftarkan, supaya bisa dipilih untuk unit lain
-      if (nm.length || c.dbaru.length || c.dubah.length || c.dtidak.length) ch.master = function (m) {
+      if (sumber || nm.length || c.dbaru.length || c.dubah.length || c.dtidak.length) ch.master = function (m) {
         var id = perId(m.driver); function ada(n) { return m.driver.some(function (d) { return !beda(d.nama, n); }); }
-        c.dubah.forEach(function (x) { if (id[x.id]) Object.assign(id[x.id], x.b, { aktif: true }); }); c.dtidak.forEach(function (x) { if (id[x.id]) id[x.id].aktif = false; });
-        c.dbaru.concat(nm.map(function (n) { return { nama: n, hp: '', sim: '' }; })).forEach(function (x) { if (!ada(x.nama)) m.driver.push({ id: G.uid('D'), nama: x.nama, hp: x.hp, sim: x.sim, aktif: true }); }); return m;
+        c.dubah.forEach(function (x) { if (id[x.id]) G.cap(Object.assign(id[x.id], x.b, { aktif: true })); }); c.dtidak.forEach(function (x) { if (id[x.id]) G.cap(id[x.id]).aktif = false; });
+        c.dbaru.concat(nm.map(function (n) { return { nama: n, hp: '', sim: '' }; })).forEach(function (x) { if (!ada(x.nama)) m.driver.push(G.cap({ id: G.uid('D'), nama: x.nama, hp: x.hp, sim: x.sim, aktif: true })); }); return catatSumber(m);
       };
-      return tulis(ch, 'data kendaraan', 'Data Kendaraan: ' + t);
+      if (await tulis(ch, 'data kendaraan', 'Data Kendaraan: ' + t)) return G.mod.krp.cekRequest();
     }
   });
 })(typeof self !== 'undefined' ? self : this);

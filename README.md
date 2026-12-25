@@ -9,8 +9,8 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | Beranda | Jadwal hari ini dan besok, yang perlu ditindaklanjuti, 7 hari ke depan, ringkasan bulan ini dan bulan lalu, serta pengingat keamanan data untuk Owner |
 | Kendaraan KRP | Request per tanggal atau lebih dari sehari, tombol **Copy Hari Ini**, peringatan unit rusak, bentrok, dan SIM habis |
 | Riwayat KRP | Daftar dan rekap per bulan atau setahun menurut fungsi, tujuan, kendaraan, dan driver, lengkap ke Excel |
-| Data Kendaraan | Kondisi unit, mobil pengganti, dan driver. **Perbarui dari Excel** membaca file kondisi kendaraan dari vendor dan data driver My Trucking |
-| Reservasi Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko sesuai harga maksimal kontrak, dua PDF, pengingat ketentuan SE |
+| Data Kendaraan | Kondisi unit, mobil pengganti, dan driver. **Perbarui dari Excel** membaca file kondisi kendaraan dari vendor dan data driver My Trucking. Request mendatang yang kendaraan atau drivernya berubah ditandai di Beranda dan bisa disesuaikan |
+| Reservasi Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko sesuai harga maksimal kontrak yang berlaku di bulan rapatnya, dua PDF, pengingat ketentuan SE |
 | Daftar RDP | Data rumah, unit AC per rumah atau kantor, request perbaikan AC, listrik, dan sipil |
 | Layanan Service | Reservasi pantry, event, LPG rumah dinas, perlengkapan, kirim surat, karangan bunga, mess, dan mobilisasi |
 | Cleaning Service | Reservasi pekerjaan kebersihan per area serta permintaan alat dan bahan |
@@ -65,7 +65,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Pesan commit dari website hanya berisi nama modul, tanpa nama orang.
 - Jangan pernah commit Excel, file cadangan, atau hasil `tools/satu-file.js` yang memuat data. Isinya tidak terenkripsi.
 - Pengaturan > Cadangan data mengunduh semua data dan memulihkannya. Sebelum dipulihkan, data yang sedang dipakai diunduh dulu sebagai pengaman.
-- Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan.
+- Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan. Semuanya bisa ditampilkan lagi.
 - Harga satuan, nilai kontrak, nomor kontrak, dan nama vendor hanya ada di `data/`. Jangan menulisnya di kode, contoh isian, pesan commit, atau PR.
 
 ## Isian dan pembaruan otomatis

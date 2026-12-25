@@ -40,10 +40,10 @@
 
   // ---------- TKO & Referensi ----------
   async function vTko(v) {
-    var l = (await DB.get('tko')).filter(function (d) { return !d.arsip; });
+    var all = await DB.get('tko'), l = all.filter(function (d) { return !d.arsip; });
     v.innerHTML = (G.canEdit() ? '<div class="toolbar filt"><span class="spacer"></span>' + G.btn('Tambah dokumen', 'tko.tambah', { cls: 'primary' }) + '</div>' : '') + (l.length ? '<div class="doc-grid">' + l.map(function (d) {
       return '<div class="card doc-card"><div class="doc-ico">PDF</div><div style="flex:1;min-width:0"><span class="badge ro">' + esc(d.kat || 'Referensi') + '</span><div class="doc-title">' + esc(d.judul) + '</div><div class="small muted">' + esc([d.no, G.fmtDate(d.tgl), d.ukuran ? G.nf(d.ukuran / 1048576) + ' MB' : ''].filter(Boolean).join(' · ')) + '</div><div class="toolbar" style="margin-top:10px">' + G.btn('Buka', 'tko.buka', { cls: 'sm primary', id: d.id }) + G.btn('Unduh', 'tko.unduh', { cls: 'sm', id: d.id }) + (G.canManage() ? G.btn('Arsipkan', 'tko.arsip', { cls: 'sm danger', id: d.id }) : '') + '</div></div></div>';
-    }).join('') + '</div>' : G.empty('Belum ada dokumen', 'Tambahkan TKO, SE, atau referensi lain dalam bentuk PDF.'));
+    }).join('') + '</div>' : G.empty('Belum ada dokumen', 'Tambahkan TKO, SE, atau referensi lain dalam bentuk PDF.')) + (G.canManage() ? G.nonaktif('Dokumen yang diarsipkan', all.filter(function (d) { return d.arsip; }).map(function (d) { return { id: d.id, n: d.judul }; }), 'tko.tampil', 'Tampilkan lagi') : '');
   }
   function dok(id) { return (DB.peek('tko') || []).filter(function (d) { return d.id === id; })[0]; }
   async function buka(id) {
@@ -66,7 +66,8 @@
   G.mod.tko = {
     buka: function (el) { return buka(el.getAttribute('data-id')); }, tutup: function () { $('#viewer').classList.add('hidden'); $('#viewer').innerHTML = ''; },
     unduh: async function (el) { var id = el.getAttribute('data-id'); try { G.download(new Blob([await DB.doc(id)], { type: 'application/pdf' }), dok(id).judul.replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', 'Dokumen diunduh'); } catch (e) { G.toast(e.message, true); } },
-    arsip: async function (el) { var id = el.getAttribute('data-id'); if (await G.ask('Arsipkan dokumen ini?', 'Dokumen tidak tampil lagi, tetapi filenya tetap tersimpan.', 'Arsipkan', true)) return tulis({ tko: function (l) { return l.map(function (d) { return d.id === id ? G.cap(Object.assign({}, d, { arsip: true })) : d; }); } }, 'Dokumen diarsipkan', 'dokumen'); },
+    arsip: async function (el) { var id = el.getAttribute('data-id'); if (await G.ask('Arsipkan dokumen ini?', 'Dokumen tidak tampil di daftar. Filenya tetap tersimpan dan bisa ditampilkan lagi.', 'Arsipkan', true)) return tulis({ tko: function (l) { return l.map(function (d) { return d.id === id ? G.cap(Object.assign({}, d, { arsip: true })) : d; }); } }, 'Dokumen diarsipkan', 'dokumen'); },
+    tampil: function (el) { var id = el.getAttribute('data-id'); return tulis({ tko: function (l) { return l.map(function (d) { return d.id === id ? G.cap(Object.assign({}, d, { arsip: false })) : d; }); } }, 'Dokumen ditampilkan lagi', 'dokumen'); },
     tambah: function () { G.drawer('Tambah dokumen', 'TKO & Referensi', '<form data-sub="tko.simpan"><div class="fleet-form">' + G.fld('File PDF', '<input class="input" type="file" id="t_file" accept="application/pdf" required>', 'wide', 'Maksimal 15 MB') + G.fld('Judul', G.inp('t_judul', '', { attr: 'required' }), 'wide') + G.fld('Kategori', G.sel('t_kat', ['TKO', 'Surat Edaran', 'TKI', 'Referensi'], 'TKO')) + G.fld('Nomor dokumen', G.inp('t_no', '')) + G.fld('Tanggal dokumen', G.inp('t_tgl', '', { type: 'date' })) + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>'); },
     simpan: async function () {
       var f = $('#t_file').files[0]; if (!f) return G.toast('Pilih file PDF', true); if (f.size > 15728640) return G.toast('File lebih dari 15 MB', true);
