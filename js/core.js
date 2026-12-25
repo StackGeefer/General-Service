@@ -57,8 +57,8 @@
   G.nol = '<span class="nol">-</span>'; // sel tanpa isi, di HP barisnya tidak ditampilkan
   G.badge = function (t, c) { return '<span class="badge ' + (c || '') + '">' + esc(t) + '</span>'; };
   // Yang dinonaktifkan tidak dihapus. Daftar ini tempat memunculkannya lagi. l: [{ id, n }]
-  G.nonaktif = function (judul, l, act) {
-    return l.length ? '<details class="card set-sec"><summary><span class="set-t">' + judul + ' (' + l.length + ')</span><span class="set-chev" aria-hidden="true"></span></summary><div class="set-body"><ul class="lst">' + l.map(function (x) { return '<li><span>' + esc(x.n) + '</span>' + (G.canEdit() ? G.btn('Aktifkan lagi', act, { cls: 'sm', id: x.id }) : '') + '</li>'; }).join('') + '</ul></div></details>' : '';
+  G.nonaktif = function (judul, l, act, tombol) {
+    return l.length ? '<details class="card set-sec"><summary><span class="set-t">' + judul + ' (' + l.length + ')</span><span class="set-chev" aria-hidden="true"></span></summary><div class="set-body"><ul class="lst">' + l.map(function (x) { return '<li><span>' + esc(x.n) + '</span>' + (G.canEdit() ? G.btn(tombol || 'Aktifkan lagi', act, { cls: 'sm', id: x.id }) : '') + '</li>'; }).join('') + '</ul></div></details>' : '';
   };
   G.empty = function (t, s) { return '<div class="empty"><h3>' + esc(t) + '</h3><p>' + esc(s || '') + '</p></div>'; };
   // rows: { c: [isi sel] } atau { grup: judul kelompok }. kaki: baris jumlah di bawah tabel, tiap baris = daftar isi sel
@@ -310,10 +310,11 @@
     return a.sort(function (x, y) { var i = urut.indexOf(x), j = urut.indexOf(y); return (i < 0 ? 99 : i) - (j < 0 ? 99 : j) || x.localeCompare(y); });
   };
   G.pekerja = function (fungsi) { return ((DB.peek('master') || {}).pekerja || []).filter(function (p) { return p.aktif !== false && (!fungsi || p.fungsi === fungsi); }); };
-  G.orang = function (nama) { return ((DB.peek('master') || {}).pekerja || []).filter(function (p) { return p.nama === nama; })[0]; };
+  // Dua orang bisa bernama sama. Yang masih aktif dan fungsinya cocok didahulukan
+  G.orang = function (nama, fungsi) { var a = ((DB.peek('master') || {}).pekerja || []).filter(function (p) { return p.nama === nama; }), b = a.filter(function (p) { return p.aktif !== false; }); return b.filter(function (p) { return p.fungsi === fungsi; })[0] || b[0] || a[0]; };
   // Pilihan nama: atasan dulu, lalu urut abjad. Selalu ada opsi ketik manual.
   G.userOpts = function (fungsi) {
     var a = G.pekerja(fungsi).slice().sort(function (x, y) { return (x.posisi ? 0 : 1) - (y.posisi ? 0 : 1) || x.nama.localeCompare(y.nama); });
-    return [['', fungsi ? 'Pilih nama…' : 'Pilih fungsi dulu…']].concat(a.map(function (p) { return [p.nama, p.nama + ' · ' + p.jabatan]; }), [['*', 'Nama lain (ketik)…']]);
+    return [['', fungsi ? 'Pilih nama…' : 'Pilih fungsi dulu…']].concat(a.map(function (p) { return [p.nama, [p.nama, p.jabatan].filter(Boolean).join(' · ')]; }), [['*', 'Nama lain (ketik)…']]);
   };
 })(typeof self !== 'undefined' ? self : this);
