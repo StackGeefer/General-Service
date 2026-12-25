@@ -4,12 +4,15 @@
  * - Semua data (kendaraan, reservasi, RDP, pekerja) dienkripsi AES-256-GCM dengan satu "kunci data" acak.
  * - Kunci data dibungkus untuk tiap pengguna memakai password-nya (PBKDF2-SHA256).
  *   Tanpa login yang benar, isi file di repo tidak bisa dibaca.
+ * - File akun bisa diunduh siapa saja, jadi password bisa dicoba tanpa batas di luar website. Karena itu
+ *   hitungannya dibuat berat (u.it = jumlah putaran, akun lama tanpa u.it memakai LAMA) dan password lemah ditolak.
  * - Token GitHub dienkripsi dengan "kunci simpan" yang terpisah. Kunci ini hanya dibungkus untuk
  *   peran yang boleh menyimpan data. Viewer tidak memegangnya.
  */
 (function (root) {
   'use strict';
-  var ITER = 250000, PW_MIN = 10;
+  var ITER = 600000, LAMA = 250000, PW_MIN = 10;
+  var UMUM = ['password', 'pertamina', 'generalservice', 'general', 'service', 'rantau', 'field', 'admin', 'owner', 'rahasia', 'sandi', 'bismillah', 'indonesia', 'medan', 'qwerty', 'abcd', '1234567890', '123456', '12345', '1234', '123'];
   var C = root.crypto || globalThis.crypto;
   var ROLES = {
     owner: { nama: 'Owner Utama', simpan: true, atur: true },
@@ -35,9 +38,9 @@
   function canSave(role) { return !!(ROLES[role] && ROLES[role].simpan); }
   function canManage(role) { return !!(ROLES[role] && ROLES[role].atur); }
   async function hashUser(u) { return hex(await C.subtle.digest('SHA-256', new TextEncoder().encode('gs:' + String(u || '').trim().toLowerCase()))); }
-  async function kek(password, salt) {
+  async function kek(password, salt, iter) {
     var base = await C.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
-    return C.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: ITER, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+    return C.subtle.deriveKey({ name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
   }
   function aes(raw) { return C.subtle.importKey('raw', raw, 'AES-GCM', false, ['encrypt', 'decrypt']); }
   async function seal(key, u8) {
@@ -65,21 +68,31 @@
   // ---------- Pengguna ----------
   // Nama tampilan ikut dienkripsi, jadi file pengguna tidak memuat nama siapa pun.
   async function makeUser(username, password, role, name, dataKey, saveKey) {
-    var salt = rnd(16), k = await kek(password, salt);
-    var u = { id: await hashUser(username), role: role, salt: toB64(salt), dk: await seal(k, dataKey), nm: await encrypt(dataKey, { n: name || username, u: String(username).trim().toLowerCase() }) };
+    var salt = rnd(16), k = await kek(password, salt, ITER);
+    var u = { id: await hashUser(username), role: role, salt: toB64(salt), it: ITER, dk: await seal(k, dataKey), nm: await encrypt(dataKey, { n: name || username, u: String(username).trim().toLowerCase() }) };
     if (canSave(role) && saveKey) u.sk = await seal(k, saveKey);
     return u;
   }
   async function login(users, username, password) {
     var h = await hashUser(username), u = (users || []).filter(function (x) { return x.id === h; })[0], bad = new Error('Username atau password salah');
-    if (!u) { await kek(password, rnd(16)); throw bad; }
+    if (!u) { await kek(password, rnd(16), ITER); throw bad; }
     try {
-      var k = await kek(password, fromB64(u.salt)), dk = await open(k, u.dk), sk = u.sk ? await open(k, u.sk) : null, nm = await decrypt(dk, u.nm);
+      var k = await kek(password, fromB64(u.salt), u.it || LAMA), dk = await open(k, u.dk), sk = u.sk ? await open(k, u.sk) : null, nm = await decrypt(dk, u.nm);
       return { user: { id: u.id, name: nm.n, username: nm.u, role: u.role }, key: dk, saveKey: sk };
     } catch (e) { throw bad; }
   }
 
+  // Kata umum, nama orangnya, dan tahun dibuang dulu. Yang tersisa harus tetap cukup panjang
+  function lemah(pw, kata) {
+    var s = String(pw).toLowerCase();
+    UMUM.concat((kata || []).join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2; })).sort(function (a, b) { return b.length - a.length; }).forEach(function (w) { s = s.split(w).join(''); });
+    s = s.replace(/(19|20)\d\d/g, '').replace(/(.)\1+/g, '$1'); return s.length < 7;
+  }
+  // 12 huruf dan angka acak tanpa yang mirip (l, 1, o, 0), mis. k7mp-x3qd-9wtr
+  function acakPw() { var h = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.prototype.map.call(rnd(12), function (b, i) { return (i && i % 4 === 0 ? '-' : '') + h[b % 32]; }).join(''); }
+
   root.Vault = {
+    lemah: lemah, acakPw: acakPw,
     PW_MIN: PW_MIN, ROLES: ROLES, canSave: canSave, canManage: canManage, newKey: function () { return rnd(32); },
     hashUser: hashUser, makeUser: makeUser, login: login, encrypt: encrypt, decrypt: decrypt, encryptBytes: encryptBytes, decryptBytes: decryptBytes, toB64: toB64, fromB64: fromB64
   };

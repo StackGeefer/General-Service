@@ -1,0 +1,14 @@
+{
+  "name": "General Service Rantau Field",
+  "short_name": "General Service",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "browser",
+  "background_color": "#0b1730",
+  "theme_color": "#0b1730",
+  "icons": [
+    { "src": "assets/ikon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "assets/ikon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

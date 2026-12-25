@@ -2,18 +2,20 @@
 <html lang="id">
 <head>
   <meta charset="utf-8">
+  <!-- Hanya kode dari website ini yang boleh berjalan, dan data hanya bisa dikirim ke GitHub -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.github.com; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="robots" content="noindex">
   <title>General Service</title>
   <meta name="description" content="General Service Rantau Field: kendaraan KRP, reservasi tatap muka, daftar RDP, layanan service, cleaning service, dan babat.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2240%20110%201780%201360%22%3E%3Cpath%20fill%3D%22%23ED1C2E%22%20d%3D%22M973%20132H1400Q1500%20132%201555%20215L1790%20578H1360Q1262%20578%201207%20495Z%22%2F%3E%3Cpath%20fill%3D%22%23ACC42A%22%20d%3D%22M1360%20690H1790L1555%201052Q1500%201135%201400%201135H973L1207%20773Q1262%20690%201360%20690Z%22%2F%3E%3Cpath%20fill%3D%22%23006CB8%22%20d%3D%22M655%20690H1110Q1050%20735%201020%20785L648%201362Q593%201447%20495%201447H64L500%20775Q555%20690%20655%20690Z%22%2F%3E%3C%2Fsvg%3E">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="apple-touch-icon" href="assets/ikon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="preload" href="assets/font/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#0b1730">
-  <link rel="stylesheet" href="css/style.css?v=20261225b">
-  <link rel="stylesheet" href="css/gs.css?v=20261225b">
+  <link rel="stylesheet" href="css/style.css?v=20261225c">
+  <link rel="stylesheet" href="css/gs.css?v=20261225c">
 </head>
 <body>
   <div class="app">
@@ -64,23 +66,23 @@
   <div class="login hidden" id="login"></div>
   <div class="loading hidden" id="loading"><div class="box"><div class="spinner"></div><div id="loadingText">Memproses…</div></div></div>
   <div class="toast-wrap" id="toasts"></div>
-  <script src="js/core.js?v=20261225b"></script>
-  <script src="js/store.js?v=20261225b"></script>
-  <script src="js/vault.js?v=20261225b"></script>
-  <script src="js/brand.js?v=20261225b"></script>
-  <script src="js/db.js?v=20261225b"></script>
-  <script src="js/krp.js?v=20261225b"></script>
-  <script src="js/rapat.js?v=20261225b"></script>
-  <script src="js/rdp.js?v=20261225b"></script>
-  <script src="js/xlsx.js?v=20261225b"></script>
-  <script src="js/kontrak.js?v=20261225b"></script>
-  <script src="js/reservasi.js?v=20261225b"></script>
-  <script src="js/layanan.js?v=20261225b"></script>
-  <script src="js/cs.js?v=20261225b"></script>
-  <script src="js/babat.js?v=20261225b"></script>
-  <script src="js/data.js?v=20261225b"></script>
-  <script src="js/cetak.js?v=20261225b"></script>
-  <script src="js/beranda.js?v=20261225b"></script>
-  <script src="js/app.js?v=20261225b"></script>
+  <script src="js/core.js?v=20261225c"></script>
+  <script src="js/store.js?v=20261225c"></script>
+  <script src="js/vault.js?v=20261225c"></script>
+  <script src="js/brand.js?v=20261225c"></script>
+  <script src="js/db.js?v=20261225c"></script>
+  <script src="js/krp.js?v=20261225c"></script>
+  <script src="js/rapat.js?v=20261225c"></script>
+  <script src="js/rdp.js?v=20261225c"></script>
+  <script src="js/xlsx.js?v=20261225c"></script>
+  <script src="js/kontrak.js?v=20261225c"></script>
+  <script src="js/reservasi.js?v=20261225c"></script>
+  <script src="js/layanan.js?v=20261225c"></script>
+  <script src="js/cs.js?v=20261225c"></script>
+  <script src="js/babat.js?v=20261225c"></script>
+  <script src="js/data.js?v=20261225c"></script>
+  <script src="js/cetak.js?v=20261225c"></script>
+  <script src="js/beranda.js?v=20261225c"></script>
+  <script src="js/app.js?v=20261225c"></script>
 </body>
 </html>
