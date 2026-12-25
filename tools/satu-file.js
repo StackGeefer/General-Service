@@ -11,8 +11,9 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const uri = (f, m) => 'data:' + m + ';base64,' + fs.readFileSync(path.join(root, f)).toString('base64');
 const aman = s => s.replace(/<\/(script)/gi, '<\\/$1').replace(/<!--/g, '<\\!--');
 const VENDOR = ['exceljs.min.js', 'jspdf.umd.min.js', 'pdf.min.js', 'pdf.worker.min.js'].map(f => 'vendor/' + f);
-let html = read('index.html');
-html = html.replace(/<link rel="stylesheet" href="(css\/[^"?]+)[^"]*">/g, (m, f) => '<style>\n' + read(f) + '</style>');
+// Aturan CSP, ikon, dan manifest hanya berlaku untuk versi yang tayang. Font ditanam di CSS
+let html = read('index.html').replace(/\s*<!-- Hanya kode[^>]*-->\s*<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace(/\s*<link rel="(apple-touch-icon|manifest|preload)"[^>]*>/g, '');
+html = html.replace(/<link rel="stylesheet" href="(css\/[^"?]+)[^"]*">/g, (m, f) => '<style>\n' + read(f).replace(/url\(\.\.\/(assets\/font\/[^)]+)\)/g, (x, u) => 'url(' + uri(u, 'font/woff2') + ')') + '</style>');
 // Pustaka disimpan sebagai base64 dan baru dibuka saat dipakai
 let head = VENDOR.map(f => '<script type="text/plain" id="' + f + '">' + Buffer.from(read(f)).toString('base64') + '</script>').join('\n');
 head += '\n<script>window.GS_BUNDLE={};' + JSON.stringify(VENDOR) + '.forEach(function(f){GS_BUNDLE[f]=function(){return new TextDecoder().decode(Uint8Array.from(atob(document.getElementById(f).textContent),function(c){return c.charCodeAt(0)}))}});' +

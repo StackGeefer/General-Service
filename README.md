@@ -48,6 +48,8 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 ## Data dan keamanan
 
 - Semua isi `data/` terenkripsi (AES-256-GCM). Kuncinya dibungkus dengan password tiap pengguna.
+- `data/users.json` bisa diunduh siapa saja, jadi kekuatan password menentukan keamanan data. Password yang mudah ditebak ditolak (`Vault.lemah`), dan tombol **Buatkan** membuat password acak. Password baru dihitung dengan PBKDF2 600.000 putaran, sedangkan akun lama tetap 250.000 sampai password-nya diganti.
+- Aturan CSP di `index.html` hanya mengizinkan kode dari website ini dan koneksi ke `api.github.com`. Jangan memakai skrip, font, atau `onclick` langsung di HTML. Library ada di `vendor/`, font di `assets/font/` (lisensi OFL).
 - Token GitHub hanya terbuka untuk peran Owner Utama, Co-Owner, dan Admin GS. Viewer tidak memegangnya.
 - Pesan commit dari website hanya berisi nama modul, tanpa nama orang.
 - Jangan pernah commit Excel, file cadangan, atau hasil `tools/satu-file.js` yang memuat data. Isinya tidak terenkripsi.
