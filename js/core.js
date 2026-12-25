@@ -63,7 +63,7 @@
     return '<div class="table-wrap"><table class="grid fleet-table stack"><thead><tr>' + heads.map(function (h) { return '<th' + (/^#/.test(h) ? ' class="num"' : '') + '>' + esc(h.replace(/^#/, '')) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       (rows.length ? rows.map(function (r) {
         if (r.grup) return '<tr class="grup"><td colspan="' + heads.length + '"><div>' + r.grup + '</div></td></tr>';
-        return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.act ? ' data-act="' + r.act + '" data-id="' + esc(r.id) + '"' : '') + '>' + r.c.map(sel).join('') + '</tr>';
+        return '<tr' + (r.cls ? ' class="' + r.cls + '"' : '') + (r.act ? ' tabindex="0" data-act="' + r.act + '" data-id="' + esc(r.id) + '"' : '') + '>' + r.c.map(sel).join('') + '</tr>';
       }).join('') : '<tr><td colspan="' + heads.length + '" class="muted kosong">' + esc(kosong || 'Tidak ada data') + '</td></tr>') + '</tbody>' + (kaki ? '<tfoot>' + kaki.map(function (c) { return '<tr>' + c.map(sel).join('') + '</tr>'; }).join('') + '</tfoot>' : '') + '</table></div>';
   };
 
@@ -102,7 +102,7 @@
     while (box.children.length >= 2) box.firstChild.remove();
     if (aksi) { var b = document.createElement('button'); b.type = 'button'; b.textContent = aksi.l; b.onclick = function () { t.remove(); aksi.fn(); }; t.classList.add('aksi'); t.appendChild(b); }
     box.appendChild(t);
-    setTimeout(function () { t.remove(); }, bad ? 7000 : aksi ? 8000 : 3000);
+    setTimeout(function () { t.remove(); }, bad ? 7000 : aksi ? aksi.ms || 8000 : 3000);
   };
   G.loading = function (msg) {
     var el = G.$('#loading');
@@ -122,15 +122,47 @@
       document.addEventListener('keydown', key, true);
     });
   };
-  G.drawer = function (judul, sub, body, wide) {
-    var d = G.$('#drawer');
-    d.innerHTML = '<div class="drawer-head"><div style="flex:1;min-width:0"><div class="small muted">' + (sub || '') + '</div><h2>' + esc(judul) + '</h2></div><button type="button" class="icon-btn" data-act="app.closeDrawer" aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="drawer-body">' + body + '</div>';
-    d.classList.toggle('wide', !!wide); d.classList.add('open'); d.setAttribute('aria-hidden', 'false'); G.$('#scrim').classList.add('open');
+  /*
+   * Drawer dan dokumen menutupi layar seperti halaman sendiri. Saat dibuka, satu langkah ditambahkan ke riwayat browser,
+   * supaya tombol atau geser Kembali di HP menutupnya dulu dan tidak pindah halaman. Penutupnya ada di app.js.
+   */
+  var lepas = false, lagi = false, tempat = '', pemicu = null;
+  function adaLapis() { return !!(history.state && history.state.lapis); }
+  G.lapis = function () { tempat = location.hash; if (lepas) lagi = true; else if (!adaLapis()) try { history.pushState({ lapis: 1 }, ''); } catch (e) { /* tombol Kembali tetap pindah halaman */ } };
+  G.lapisLepas = function () { if (adaLapis() && !lepas) { lepas = true; history.back(); } };
+  // Benar bila Kembali ditekan selagi masih di halaman yang sama
+  G.lapisMundur = function () { var l = lepas; lepas = false; if (l && lagi) { lagi = false; G.lapis(); } return !l && !adaLapis() && location.hash === tempat; };
+  // Ada isian di drawer yang berbeda dari isi awalnya
+  G.drawerDiisi = function () {
+    return G.$$('#drawer.open form[data-sub] input, #drawer.open form[data-sub] textarea, #drawer.open form[data-sub] select').some(function (e) {
+      if (e.tagName === 'SELECT') { var a = Array.prototype.slice.call(e.options), d = a.filter(function (o) { return o.defaultSelected; }).pop() || a[0]; return !!d && !d.selected; }
+      return /^(checkbox|radio)$/.test(e.type) ? e.checked !== e.defaultChecked : e.value !== e.defaultValue;
+    });
   };
-  G.closeDrawer = function () { G.$('#drawer').classList.remove('open'); G.$('#drawer').setAttribute('aria-hidden', 'true'); G.$('#scrim').classList.remove('open'); };
+  // Tombol Tab berputar di dalam konfirmasi atau drawer yang sedang terbuka
+  G.kurungTab = function (e) {
+    var w = G.$('#modal:not(.hidden)') || G.$('#drawer.open'); if (!w) return;
+    var a = G.$$('button, a[href], input, select, textarea, summary, [tabindex="0"]', w).filter(function (x) { return !x.disabled && x.offsetParent; }), i = a.indexOf(document.activeElement);
+    if (a.length && (e.shiftKey ? i <= 0 : i < 0 || i === a.length - 1)) { e.preventDefault(); a[e.shiftKey ? a.length - 1 : 0].focus(); }
+  };
+  G.drawer = function (judul, sub, body, wide) {
+    var d = G.$('#drawer'); if (!d.classList.contains('open')) pemicu = document.activeElement;
+    d.innerHTML = '<div class="drawer-head"><div style="flex:1;min-width:0"><div class="small muted">' + (sub || '') + '</div><h2>' + esc(judul) + '</h2></div><button type="button" class="icon-btn" data-act="app.closeDrawer" aria-label="Tutup"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="drawer-body">' + body + '</div>';
+    d.classList.toggle('wide', !!wide); d.classList.add('open'); d.setAttribute('aria-hidden', 'false'); d.setAttribute('aria-label', judul); G.$('#scrim').classList.add('open');
+    d.focus({ preventScroll: true }); G.lapis();
+  };
+  G.closeDrawer = function () {
+    var d = G.$('#drawer'), b = pemicu; if (!d.classList.contains('open')) return;
+    d.classList.remove('open'); d.setAttribute('aria-hidden', 'true'); G.$('#scrim').classList.remove('open'); pemicu = null;
+    // Fokus kembali ke tombol yang membukanya. Kolom isian dilewati supaya papan ketik HP tidak muncul
+    if (b && b.isConnected && !/^(INPUT|TEXTAREA|SELECT|BODY)$/.test(b.tagName)) b.focus({ preventScroll: true });
+  };
 
-  // Di HP, teks yang tersalin bisa langsung dikirim lewat WhatsApp atau aplikasi lain
-  function bagi(text) { return navigator.share && root.matchMedia('(pointer: coarse)').matches ? { l: 'Bagikan', fn: function () { navigator.share({ text: text }).catch(function () {}); } } : null; }
+  // Di HP, teks yang tersalin dan file yang baru dibuat bisa langsung dikirim lewat WhatsApp atau aplikasi lain
+  function bagi(isi) {
+    if (!navigator.share || !root.matchMedia('(pointer: coarse)').matches || (isi.files && !(navigator.canShare && navigator.canShare(isi)))) return null;
+    return { l: 'Bagikan', ms: isi.files ? 20000 : 0, fn: function () { navigator.share(isi).catch(function () { /* dibatalkan */ }); } };
+  }
   G.copy = async function (text, msg) {
     var ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
@@ -138,12 +170,14 @@
       try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
       ta.remove();
     }
-    G.toast(ok ? (msg || 'Tersalin') : 'Browser menolak menyalin. Blok teksnya lalu salin manual.', !ok, bagi(text));
+    G.toast(ok ? (msg || 'Tersalin') : 'Browser menolak menyalin. Blok teksnya lalu salin manual.', !ok, bagi({ text: text }));
     return ok;
   };
-  G.download = function (blob, name) {
+  // pesan: pemberitahuan sesudah diunduh, di HP disertai tombol Bagikan
+  G.download = function (blob, name, pesan) {
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
+    if (pesan) G.toast(pesan, false, bagi({ files: [new File([blob], name, { type: blob.type })] }));
   };
   var skrip = {};
   G.script = function (src) {

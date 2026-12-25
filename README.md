@@ -69,7 +69,9 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 
 - Tabel tampil sebagai kartu (`.stack` di `css/gs.css`). Keterangan kecil menyambung di baris yang sama, dan sel tanpa isi memakai `G.nol` supaya barisnya disembunyikan.
 - Tombol **Semua menu** membuka daftar menu lengkap beserta tautan ke website lain.
-- Sesudah **Copy**, pemberitahuannya punya tombol **Bagikan** untuk mengirim teks yang sama ke WhatsApp atau aplikasi lain. Teksnya tidak pernah dimasukkan ke alamat web.
+- Sesudah **Copy** dan sesudah PDF diunduh, pemberitahuannya punya tombol **Bagikan** untuk mengirimnya ke WhatsApp atau aplikasi lain. Isinya tidak pernah dimasukkan ke alamat web.
+- Tombol atau geser **Kembali** menutup rincian atau dokumen yang sedang terbuka dulu (`G.lapis` di `js/core.js`, `tutupLapis` di `js/app.js`). Form di dalam rincian yang sudah diubah ditanyakan sebelum ditutup.
+- Semua kolom isian minimal 16px. Di bawah itu, Safari iPhone memperbesar halaman tiap kali kolomnya disentuh.
 
 ## Pertama kali dipakai
 

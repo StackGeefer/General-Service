@@ -99,8 +99,7 @@
     G.loading('Menyiapkan PDF…');
     try {
       var d = jenis === 'konsumsi' ? await konsumsi(r) : await permohonan(r);
-      G.download(d.output('blob'), namaFile(jenis === 'konsumsi' ? 'Permintaan Konsumsi' : 'Form Reservasi', r));
-      G.toast('PDF diunduh'); return true;
+      G.download(d.output('blob'), namaFile(jenis === 'konsumsi' ? 'Permintaan Konsumsi' : 'Form Reservasi', r), 'PDF diunduh'); return true;
     } catch (e) { G.toast('PDF gagal dibuat. ' + e.message, true); return false; } finally { G.loading(false); }
   };
 
@@ -109,7 +108,7 @@
     G.loading('Menyiapkan PDF…');
     try {
       var J = await JsPDF(), lg = await logo(), d = new J({ unit: 'pt', format: 'a4' }); d.setLineWidth(0.6); d.setFont('helvetica', 'normal'); isi(d, lg);
-      G.download(d.output('blob'), t(file).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf'); G.toast('PDF diunduh'); return true;
+      G.download(d.output('blob'), t(file).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', 'PDF diunduh'); return true;
     } catch (e) { G.toast('PDF gagal dibuat. ' + e.message, true); return false; } finally { G.loading(false); }
   }
   // Batas kolom dari lebar relatif, dan teks yang rata kiri, tengah, atau kanan di kolomnya
@@ -217,11 +216,13 @@
         o.ttd.forEach(function (a, i) { ttd(d, L + i * w, y, w - 24, t(a[0]), t(a[1]), a[2], a[3]); });
       }
       var hal = d.getNumberOfPages(); for (var i = 1; i <= hal; i++) { d.setPage(i); d.setFont('helvetica', 'normal'); d.setFontSize(7.5); d.text('Halaman ' + i + ' dari ' + hal, R, 578, { align: 'right' }); }
-      G.download(d.output('blob'), t(o.file).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf'); G.toast('PDF diunduh');
+      G.download(d.output('blob'), t(o.file).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', 'PDF diunduh');
     } catch (e) { G.toast('PDF gagal dibuat. ' + e.message, true); } finally { G.loading(false); }
   };
 
   // ---------- Excel ----------
+  // Tanggal YYYY-MM-DD sebagai tanggal asli di Excel, supaya bisa diurutkan dan disaring
+  G.tglX = function (s) { return s ? { tgl: s } : ''; };
   // sheets: [{ nama, judul, info: [[label, isi]], kolom: [[judul, lebar, format angka]], baris: [[...]], total: [...] }]
   G.excel = async function (file, sheets) {
     G.loading('Menyiapkan Excel…');
@@ -234,11 +235,10 @@
         ws.getCell('A1').value = s.judul; ws.getCell('A1').font = { bold: true, size: 13 };
         (s.info || []).forEach(function (a, i) { ws.getCell(2 + i, 1).value = a[0] + ': ' + a[1]; });
         s.kolom.forEach(function (k, i) { ws.getColumn(i + 1).width = k[1]; var c = ws.getCell(H, i + 1); c.value = k[0]; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF0A5CC2' } }; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; c.border = box; });
-        s.baris.concat(s.total ? [s.total] : []).forEach(function (r, i) { r.forEach(function (v, j) { var c = ws.getCell(H + 1 + i, j + 1), k = s.kolom[j]; c.value = v === '' || v == null ? null : v; c.border = box; c.alignment = { vertical: 'top', wrapText: true }; if (k && k[2] && typeof v === 'number') c.numFmt = k[2]; if (s.total && i === s.baris.length) c.font = { bold: true }; }); });
+        s.baris.concat(s.total ? [s.total] : []).forEach(function (r, i) { r.forEach(function (v, j) { var c = ws.getCell(H + 1 + i, j + 1), k = s.kolom[j]; c.value = v === '' || v == null ? null : v.tgl ? new Date(v.tgl + 'T00:00:00Z') : v; c.border = box; c.alignment = { vertical: 'top', wrapText: true, horizontal: v && v.tgl ? 'left' : undefined }; if (v && v.tgl) c.numFmt = '[$-421]d mmm yyyy'; else if (k && k[2] && typeof v === 'number') c.numFmt = k[2]; if (s.total && i === s.baris.length) c.font = { bold: true }; }); });
         if (s.baris.length) ws.autoFilter = { from: { row: H, column: 1 }, to: { row: H + s.baris.length, column: s.kolom.length } };
       });
-      G.download(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), file + '.xlsx');
-      G.toast('Excel diunduh');
+      G.download(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), file + '.xlsx', 'Excel diunduh');
     } catch (e) { G.toast('Excel gagal dibuat. ' + e.message, true); } finally { G.loading(false); }
   };
 })(typeof self !== 'undefined' ? self : this);

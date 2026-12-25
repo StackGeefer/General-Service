@@ -134,7 +134,7 @@
   G.routes.pengaturan = { t: 'Pengaturan', s: 'Akun, pengguna, dan isian tetap', need: ['master'], view: vSet };
   G.tema = function (t) { var d = t === 'dark' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); document.documentElement.setAttribute('data-theme', d ? 'dark' : 'light'); };
   G.mod.app = {
-    closeDrawer: G.closeDrawer, ulang: function () { DB.reset(); return G.render(); }, muatUlang: function () { location.reload(); },
+    closeDrawer: function () { return tutupLapis(); }, ulang: function () { DB.reset(); return G.render(); }, muatUlang: function () { location.reload(); },
     lihat: function (el) { var i = el.parentNode.querySelector('input'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; el.classList.toggle('on', on); },
     navigasi: function () { bukaMenu(!$('.sidebar').classList.contains('buka')); },
     buatPw: function (el) { var e = document.getElementById(el.getAttribute('data-v')); e.type = 'text'; e.value = Vault.acakPw(); return G.copy(e.value, 'Password dibuat dan tersalin. Kirim langsung ke orangnya.'); },
@@ -272,7 +272,7 @@
     if (t.b.contains(e.target) || !dekat(e, t)) { tekan = null; return; }
     if (teruskan(t)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
-  document.addEventListener('click', function (e) { var a = e.target.closest('[data-act]'); if (a && a.getAttribute('data-act') && !a.disabled) { if ($('#loading').classList.contains('hidden')) kirim(a.getAttribute('data-act'), a, e); } else if (e.target.id === 'scrim') G.closeDrawer(); }); // selama masih menyimpan, tombol tidak menerima Enter
+  document.addEventListener('click', function (e) { var a = e.target.closest('[data-act]'); if (a && a.getAttribute('data-act') && !a.disabled) { if ($('#loading').classList.contains('hidden')) kirim(a.getAttribute('data-act'), a, e); } else if (e.target.id === 'scrim') tutupLapis(); }); // selama masih menyimpan, tombol tidak menerima Enter
   document.addEventListener('change', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-chg'); if (c) kirim(c, e.target, e); });
   document.addEventListener('input', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-inp'); if (c) kirim(c, e.target, e); });
   document.addEventListener('submit', function (e) {
@@ -281,10 +281,24 @@
     Promise.resolve(kirim(s, e.target, e)).finally(function () { e.target._jalan = false; });
   });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if (!$('#viewer').classList.contains('hidden')) G.mod.tko.tutup(); else G.closeDrawer(); }
-    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.kpi-click')) { e.preventDefault(); e.target.click(); }
+    if (e.key === 'Escape') tutupLapis();
+    if (e.key === 'Tab') G.kurungTab(e);
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.kpi-click, tr[data-act]')) { e.preventDefault(); e.target.click(); }
   });
-  root.addEventListener('hashchange', function () { G.closeDrawer(); root.scrollTo(0, 0); G.render(); });
+  // Pertanyaan yang masih terbuka dianggap dijawab Batal
+  function batalTanya() { var b = $('#modal:not(.hidden) [data-r="0"]'); if (b) b.click(); return !!b; }
+  // Menutup dokumen atau drawer yang sedang terbuka. kembali: lewat tombol Kembali, langkah riwayatnya sudah terpakai
+  async function tutupLapis(kembali) {
+    var t = kembali && batalTanya(), v = !$('#viewer').classList.contains('hidden'), diam = t || !$('#loading').classList.contains('hidden');
+    if (!v && !$('#drawer').classList.contains('open')) return;
+    if (diam || (!v && G.drawerDiisi())) {
+      if (kembali) { G.lapis(); kembali = false; } // belum ditutup, langkahnya dipasang lagi
+      if (diam || !(await G.ask('Tutup tanpa menyimpan?', 'Isian di sini belum disimpan dan akan hilang.', 'Tutup', true))) return;
+    }
+    if (v) G.mod.tko.tutup(); else G.closeDrawer(); if (!kembali) G.lapisLepas();
+  }
+  root.addEventListener('popstate', function () { if (G.lapisMundur()) tutupLapis(true); });
+  root.addEventListener('hashchange', function () { batalTanya(); if ($('#viewer').innerHTML) G.mod.tko.tutup(); G.closeDrawer(); root.scrollTo(0, 0); G.render(); });
   root.addEventListener('beforeunload', function (e) { if (G.adaDraf()) e.preventDefault(); });
   root.addEventListener('pagehide', simpanIsian);
   document.addEventListener('visibilitychange', function () { if (document.hidden) simpanIsian(); else detak(); });
