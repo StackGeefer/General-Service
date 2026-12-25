@@ -190,6 +190,11 @@ tr.redup td, tr.redup td b { color: var(--muted); }
 .lst li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line-2); }
 .lst li:last-child { border-bottom: 0; }
 .lst b { white-space: nowrap; }
+.krp-jalan { margin-top: 18px; }
+.impor { display: flex; flex-direction: column; gap: 18px; }
+.impor .plist { max-height: 38vh; }
+.krp-jalan small { display: block; font-size: 12.5px; }
+.krp-jalan li > span:last-child { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .kerja-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-top: 14px; }
 .kerja { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
 .kerja-h { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -299,7 +304,7 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
 @media (min-width: 961px) { .fleet-side.lekat { position: sticky; top: 14px; } }
 
 /* HP: tabel menjadi kartu, semua kolom tetap terbaca */
-@media (max-width: 760px) {
+@media screen and (max-width: 760px) {
   /* Di bawah 16px, Safari iPhone memperbesar halaman tiap kali kolomnya disentuh */
   .input, .select, textarea.input, .input.sm, .select.sm { font-size: 16px; }
   .btn, .chip-toggle { min-height: 40px; }
@@ -408,3 +413,25 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
 }
 .drawer:focus { outline: 0; }
 .drawer:not(.open) { box-shadow: none; visibility: hidden; transition: transform .25s ease, visibility 0s .25s; }
+
+/* Cetak langsung dari browser (Ctrl+P): hanya isi halaman, selalu terang. Kalau rinciannya sedang terbuka, hanya rincian itu */
+@page { size: A4; margin: 12mm; }
+@media print {
+  :root[data-theme="dark"] { color-scheme: light; --bg: #fff; --surface: #fff; --surface-2: #f8fafc; --ink: #0f172a; --ink-2: #334155; --muted: #57667d; --line: #e3e8ef; --line-2: #eef2f7; --brand: #0a5cc2; --brand-soft: #e7f0fc; --ro: #0a5cc2; --ro-soft: #e7f0fc; --bau: #0f8a7a; --bau-soft: #e2f5f2; --out: #c2410c; --out-soft: #fdeee4; --ok: #137638; --ok-soft: #e6f6ec; --warn: #b45309; --warn-soft: #fdf3e2; --bad: #c81e1e; --bad-soft: #fdecec; }
+  body { background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .app, .drawer.open { display: block; }
+  .sidebar, .kabar, .scrim, .simpanbar, .toolbar, .chips, .btn, .icon-btn, .viewer, .modal, #toasts, #tip, #loading, .view form, .drawer:not(.open), body:has(.drawer.open) .app { display: none !important; }
+  .topbar, .view { padding: 0; }
+  .topbar { margin-bottom: 12px; }
+  .card, .kpi, .table-wrap { box-shadow: none; }
+  .table-wrap { overflow: visible; }
+  .grid { font-size: 11px; }
+  .grid th, [data-theme="dark"] .grid th { position: static; background: #f6f8fb; }
+  tr, .kpi, .kerja, .lst li, .tugas li, .ag { break-inside: avoid; }
+  .krp-it pre.panjang { max-height: none; }
+  /* Saringan yang dipilih ikut tercetak sebagai keterangan */
+  .toolbar.filt { display: flex !important; padding: 0; border: 0; margin-bottom: 10px; }
+  .toolbar.filt > :not(.select) { display: none !important; }
+  .toolbar.filt .select { appearance: none; width: auto; height: auto; padding: 0; border: 0; background: none; color: var(--ink-2); font-weight: 600; }
+  .drawer.open { position: static; width: auto; transform: none; box-shadow: none; }
+}

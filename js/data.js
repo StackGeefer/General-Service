@@ -2,14 +2,14 @@
 (function (root) {
   'use strict';
   var G = root.GS, esc = G.esc, $ = G.$;
-  var P = { f: '', q: '' };
+  var P = { f: '', q: '', imp: null };
 
   function semua() { return (DB.peek('master') || {}).pekerja || []; }
   function vPekerja(v) {
     var a = semua().filter(function (p) { return p.aktif !== false; }), non = semua().length - a.length, l = (P.f === '-' ? semua().filter(function (p) { return p.aktif === false; }) : a.filter(function (p) { return !P.f || p.fungsi === P.f; })).filter(function (p) { return !P.q || G.match(P.q, [p.nama, p.jabatan, p.fungsi]); });
     var fs = G.fungsiList().filter(function (f) { return a.some(function (p) { return p.fungsi === f; }); }), grup = P.f && P.f !== '-' ? [P.f] : G.fungsiList();
     var rows = []; grup.forEach(function (f) { l.filter(function (p) { return p.fungsi === f; }).sort(function (x, y) { return (x.posisi ? 0 : 1) - (y.posisi ? 0 : 1) || x.nama.localeCompare(y.nama); }).forEach(function (p) { rows.push({ act: G.canEdit() ? 'pekerja.edit' : '', id: p.id, cls: G.canEdit() ? 'clickable' : '', c: ['<b>' + esc(p.nama) + '</b>', G.badge(p.fungsi, 'ro'), esc(p.jabatan), esc(p.posisi || p.level) || G.nol, esc(p.sebut) || G.nol] }); }); });
-    v.innerHTML = '<div class="toolbar filt">' + G.chips([['', 'Semua', a.length]].concat(fs.map(function (f) { return [f, f, a.filter(function (p) { return p.fungsi === f; }).length]; }), non ? [['-', 'Nonaktif', non]] : []), P.f, 'pekerja.f') + '</div><div class="toolbar filt"><input class="input grow" id="p_q" data-inp="pekerja.q" placeholder="Cari nama atau jabatan…" value="' + esc(P.q) + '">' + (G.canEdit() ? G.btn('Tambah pekerja', 'pekerja.edit', { cls: 'primary' }) : '') + '</div>' +
+    v.innerHTML = '<div class="toolbar filt">' + G.chips([['', 'Semua', a.length]].concat(fs.map(function (f) { return [f, f, a.filter(function (p) { return p.fungsi === f; }).length]; }), non ? [['-', 'Nonaktif', non]] : []), P.f, 'pekerja.f') + '</div><div class="toolbar filt"><input class="input grow" id="p_q" data-inp="pekerja.q" placeholder="Cari nama atau jabatan…" value="' + esc(P.q) + '">' + G.btn('Export Excel', 'pekerja.excel', { dis: !a.length }) + (G.canEdit() ? '<label class="btn" tabindex="0">Perbarui dari Excel<input type="file" data-chg="pekerja.impor" accept=".xlsx" hidden></label>' + G.btn('Tambah pekerja', 'pekerja.edit', { cls: 'primary' }) : '') + '</div>' +
       G.table(['Nama', 'Fungsi', 'Jabatan', 'Posisi', 'Sebutan di Copy KRP'], rows, 'Tidak ada pekerja yang cocok');
   }
   function drawer(id) {
@@ -17,6 +17,50 @@
     G.drawer(p.nama || 'Tambah pekerja', 'Data pekerja', '<form data-sub="pekerja.simpan" data-id="' + esc(id || '') + '"><div class="fleet-form">' + G.fld('Nama', G.inp('p_nama', p.nama, { attr: 'required' }), 'wide') + G.fld('Fungsi', G.inp('p_fungsi', p.fungsi, { list: 'p_fl', attr: 'required' }) + '<datalist id="p_fl">' + G.fungsiList().map(function (f) { return '<option value="' + esc(f) + '">'; }).join('') + '</datalist>') + G.fld('Posisi', G.inp('p_posisi', p.posisi, { ph: 'Mis. Ast. Manager' })) + G.fld('Jabatan', G.inp('p_jabatan', p.jabatan), 'wide') +
       G.fld('Sebutan di Copy KRP', G.inp('p_sebut', p.sebut, { ph: 'Mis. Asst Man WS' }), '', 'Kosong = nama dan fungsi') + G.fld('Kendaraan tetap', G.sel('p_unit', [['', 'Tidak ada']].concat((DB.peek('unit') || []).filter(function (u) { return u.aktif !== false; }).map(function (u) { return [u.id, u.id + ' · ' + u.nopol]; })), p.unit)) +
       (p.ket ? '<p class="wide small muted" style="margin:0">' + esc(p.ket) + '</p>' : '') + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button>' + (id ? (p.aktif === false ? G.btn('Aktifkan lagi', 'pekerja.aktif', { id: id, v: '1' }) : G.btn('Nonaktifkan', 'pekerja.aktif', { id: id, v: '', cls: 'danger' })) : '') + '</div></div></form>');
+  }
+  // ---------- Perbarui dari Excel ----------
+  // Kolom dikenali dari judulnya, jadi urutannya di file boleh berbeda
+  var KOL = { nama: /^nama( pekerja| karyawan| lengkap)?$/i, fungsi: /^fungsi$/i, jabatan: /^jabatan$/i, posisi: /^posisi$/i, level: /^level/i }, NMK = { fungsi: 'Fungsi', jabatan: 'Jabatan', posisi: 'Posisi', level: 'Level' };
+  function sama(p, q) { return G.norm(p.nama) === G.norm(q.nama) && p.fungsi === q.fungsi && (p.jabatan || '') === (q.jabatan || ''); }
+  function barisPekerja(o) {
+    var kol = null, l = [];
+    G.xlsx.baris(o, function (r, x) {
+      if (!kol) { var h = {}; 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach(function (c) { var v = String(x(c)); Object.keys(KOL).forEach(function (k) { if (!h[k] && KOL[k].test(v)) h[k] = c; }); }); if (h.nama && h.fungsi) kol = h; return; }
+      var p = {}; Object.keys(kol).forEach(function (k) { p[k] = String(x(kol[k])).trim(); });
+      if (G.norm(p.nama) && p.fungsi && !l.some(function (q) { return sama(p.jabatan ? p : Object.assign({}, p, { jabatan: q.jabatan }), q); })) l.push(p);
+    });
+    return l;
+  }
+  async function bacaPekerja(f) {
+    var bk = await G.xlsx(f), i, l;
+    for (i = 0; i < bk.length; i++) if (!bk[i].sembunyi && (l = barisPekerja(await bk[i].sel())).length) return l;
+    throw new Error('Kolom Nama dan Fungsi tidak ditemukan di file ini.');
+  }
+  // Isi file dibandingkan dengan daftar sekarang. Jabatan yang kosong di file berarti tidak diketahui, bukan dihapus
+  function banding(l) {
+    var o = { baru: [], ubah: [], tidak: [] }, sisa = semua().slice().sort(function (p, q) { return (p.aktif === false) - (q.aktif === false); }), pas = [];
+    // Dua orang bisa bernama sama. Yang fungsi dan jabatannya juga sama dipasangkan lebih dulu
+    [sama, function (x, p) { return G.norm(x.nama) === G.norm(p.nama) && x.fungsi === p.fungsi; }, function (x, p) { return G.norm(x.nama) === G.norm(p.nama); }].forEach(function (cocok) {
+      l.forEach(function (x, i) { if (pas[i]) return; var j = sisa.findIndex(function (p) { return cocok(x, p); }); if (j >= 0) pas[i] = sisa.splice(j, 1)[0]; });
+    });
+    l.forEach(function (x, i) {
+      var p = pas[i], b = {}, t = []; if (!p) return o.baru.push(x);
+      ['fungsi', 'jabatan', 'level', 'posisi'].forEach(function (k) { var v = x[k]; if (v === undefined || v === (p[k] || '') || (!v && !(k === 'posisi' && t.length))) return; b[k] = v; t.push(NMK[k] + ' ' + (p[k] ? p[k] + ' menjadi ' : '') + (v || 'dikosongkan')); });
+      if (p.aktif === false) t.push('Aktif lagi'); if (t.length) o.ubah.push({ id: p.id, nama: p.nama, b: b, t: t, s: p.sebut });
+    });
+    o.tidak = sisa.filter(function (p) { return p.aktif !== false; });
+    return o;
+  }
+  function drawerImpor(o, file, n) {
+    function daf(k, judul, on, ket, isi) {
+      return o[k].length ? '<div><h4 class="section-title">' + judul + ' (' + o[k].length + ')</h4>' + (ket ? '<p class="small muted" style="margin:0 0 8px">' + ket + '</p>' : '') + '<div class="plist">' + o[k].map(function (x, i) { return '<label class="pl"><input type="checkbox" data-imp="' + k + '" value="' + i + '"' + (on ? ' checked' : '') + '><span>' + esc(x.nama) + '<small class="muted">' + isi(x) + '</small></span></label>'; }).join('') + '</div></div>' : '';
+    }
+    function gab(a) { return esc(a.filter(Boolean).join(' · ')); }
+    P.imp = o;
+    G.drawer('Perbarui Data Pekerja', esc(file) + ', ' + n + ' nama', '<form class="impor" data-sub="pekerja.terapkan">' + daf('baru', 'Pekerja baru', true, '', function (x) { return gab([x.fungsi, x.jabatan, x.posisi]); }) +
+      daf('ubah', 'Berubah', true, '', function (x) { return gab(x.t) + (x.s && x.b.fungsi ? '<br>Sebutan di Copy KRP masih ' + esc(x.s) + '. Periksa setelah disimpan.' : ''); }) +
+      daf('tidak', 'Tidak ada di Excel', false, 'Centang yang sudah pindah. Namanya tidak muncul lagi di pilihan, tetapi datanya tetap tersimpan.', function (p) { return gab([p.fungsi, p.jabatan]); }) +
+      '<div class="toolbar formfoot"><button class="btn primary" type="submit">Terapkan yang dicentang</button></div></form>');
   }
   async function tulis(fn, msg, label, extra) {
     G.loading('Menyimpan…');
@@ -27,8 +71,29 @@
     f: function (el) { P.f = el.getAttribute('data-v'); G.render(); }, q: function (el) { P.q = el.value; G.renderKeep(el); }, edit: function (el) { drawer(el.getAttribute('data-id')); },
     simpan: function (el) {
       var id = el.getAttribute('data-id'), n = { nama: G.val('p_nama'), fungsi: G.val('p_fungsi'), posisi: G.val('p_posisi'), jabatan: G.val('p_jabatan'), sebut: G.val('p_sebut'), unit: G.val('p_unit') };
-      if (semua().some(function (p) { return p.id !== id && p.aktif !== false && p.nama.toLowerCase() === n.nama.toLowerCase(); })) return G.toast('Nama ' + n.nama + ' sudah ada di daftar', true);
+      var dulu = semua().filter(function (p) { return p.id === id; })[0]; // Yang namanya tidak diubah tetap bisa disimpan
+      if ((!dulu || dulu.nama !== n.nama) && semua().some(function (p) { return p.id !== id && p.aktif !== false && p.nama.toLowerCase() === n.nama.toLowerCase(); })) return G.toast('Nama ' + n.nama + ' sudah ada di daftar', true);
       return tulis({ master: function (m) { if (id) m.pekerja = m.pekerja.map(function (p) { return p.id === id ? Object.assign(p, n) : p; }); else m.pekerja.push(Object.assign({ id: G.uid('P'), level: '', aktif: true }, n)); return m; } }, n.nama + ' tersimpan', 'data pekerja');
+    },
+    impor: async function (el) {
+      var f = el.files[0], l, o; el.value = ''; if (!f) return; G.loading('Membaca ' + f.name + '…');
+      try { l = await bacaPekerja(f); } catch (e) { return G.toast(e.message, true); } finally { G.loading(false); }
+      o = banding(l); if (!o.baru.length && !o.ubah.length && !o.tidak.length) return G.toast('Tidak ada perubahan. ' + l.length + ' nama di file ini sudah sama.');
+      drawerImpor(o, f.name, l.length);
+    },
+    terapkan: function () {
+      var o = P.imp, c = { baru: [], ubah: [], tidak: [] }, t; G.$$('#drawer [data-imp]').forEach(function (e) { var k = e.getAttribute('data-imp'); if (e.checked) c[k].push(o[k][+e.value]); });
+      t = [[c.baru, 'ditambahkan'], [c.ubah, 'diperbarui'], [c.tidak, 'dinonaktifkan']].filter(function (x) { return x[0].length; }).map(function (x) { return x[0].length + ' ' + x[1]; }); if (!t.length) return G.toast('Belum ada nama yang dicentang', true);
+      return tulis({ master: function (m) {
+        var id = {}; m.pekerja.forEach(function (p) { id[p.id] = p; });
+        c.baru.forEach(function (x) { if (!m.pekerja.some(function (p) { return sama(x, p); })) m.pekerja.push(Object.assign({ id: G.uid('P'), jabatan: '', posisi: '', level: '', sebut: '', unit: '', aktif: true }, x)); });
+        c.ubah.forEach(function (x) { if (id[x.id]) Object.assign(id[x.id], x.b, { aktif: true }); }); c.tidak.forEach(function (x) { if (id[x.id]) id[x.id].aktif = false; });
+        return m;
+      } }, 'Data Pekerja: ' + t.join(', '), 'data pekerja');
+    },
+    excel: function () {
+      var a = semua().filter(function (p) { return p.aktif !== false; }), l = []; G.fungsiList().forEach(function (f) { l = l.concat(a.filter(function (p) { return p.fungsi === f; }).sort(function (x, y) { return (x.posisi ? 0 : 1) - (y.posisi ? 0 : 1) || x.nama.localeCompare(y.nama); })); });
+      return G.excel('Data Pekerja Rantau ' + G.today(), [{ nama: 'Pekerja', judul: 'DATA PEKERJA - RANTAU FIELD', kolom: [['No', 6], ['Nama Pekerja', 32], ['Fungsi', 12], ['Jabatan', 40], ['Posisi', 16], ['Level', 11], ['Sebutan di Copy KRP', 22], ['Kendaraan tetap', 16]], baris: l.map(function (p, i) { return [i + 1, p.nama, p.fungsi, p.jabatan, p.posisi, p.level, p.sebut, p.unit]; }) }]);
     },
     aktif: function (el) { var id = el.getAttribute('data-id'), on = !!el.getAttribute('data-v'); return tulis({ master: function (m) { m.pekerja.forEach(function (p) { if (p.id === id) p.aktif = on; }); return m; } }, on ? 'Pekerja aktif lagi' : 'Pekerja dinonaktifkan. Datanya tetap tersimpan.', 'data pekerja'); }
   };
