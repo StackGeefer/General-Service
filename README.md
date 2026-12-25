@@ -1,6 +1,6 @@
 # General Service Rantau Field
 
-Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah dinas, reservasi Layanan Service, Cleaning Service, dan Babat, serta monitoring kontrak dan realisasi RK. Tampilan dan cara kerjanya mengikuti website Material Warehouse & Heavy Transport.
+Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah dinas, serta reservasi Layanan Service, Cleaning Service, dan Babat. Tampilan dan cara kerjanya mengikuti website Material Warehouse & Heavy Transport.
 
 ## Menu
 
@@ -14,10 +14,12 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | Cleaning Service | Reservasi pekerjaan kebersihan per area serta permintaan alat dan bahan |
 | Babat | Reservasi babat rumput, angkut sampah, dan tebang pohon. Lokasi dipilih dari daftar dan volumenya terisi otomatis |
 | Riwayat Pelayanan | Riwayat reservasi dan rekap bulanan, satu bagian untuk tiap layanan. Layanan Service: konsumsi rapat yang dicocokkan dengan Blanko. Cleaning Service: nilai kebersihan tiap area. Babat: volume tiap lokasi dan penebangan pohon |
-| Monitoring Kontrak | Nilai, masa, realisasi per bulan, status PR, RO, SA, dan perkiraan kapan nilai kontrak habis |
-| Realisasi RK | RKAP dan realisasi per program tiap tahun, proyeksi setahun, dan rencana tahun depan |
+| Monitoring Kontrak (disembunyikan) | Nilai, masa, realisasi per bulan, status PR, RO, SA, dan perkiraan kapan nilai kontrak habis |
+| Realisasi RK (disembunyikan) | RKAP dan realisasi per program tiap tahun, proyeksi setahun, dan rencana tahun depan |
 | Data Pekerja | Sumber pilihan Fungsi dan Nama di semua form |
 | TKO & Referensi | Dokumen PDF |
+
+Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya tetap tersimpan dan tetap dipakai untuk vendor serta nomor kontrak di PDF. Owner atau Co-Owner bisa menampilkannya lagi di Pengaturan > Menu yang ditampilkan. Pilihannya ada di `master.fitur`, dan elemen menu yang ikut disembunyikan diberi `data-fitur` di `index.html`.
 
 ## Reservasi pekerjaan
 
@@ -42,6 +44,14 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 - Jangan pernah commit Excel, file cadangan, atau hasil `tools/satu-file.js` yang memuat data. Isinya tidak terenkripsi.
 - Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan.
 - Harga satuan, nilai kontrak, nomor kontrak, dan nama vendor hanya ada di `data/`. Jangan menulisnya di kode, contoh isian, pesan commit, atau PR.
+
+## Isian dan pembaruan otomatis
+
+- Tiap halaman yang punya form mendaftar lewat `G.formulir()` di `js/core.js`. Isian yang belum disimpan bertahan saat pindah menu dan saat halaman dimuat ulang, dan ditanyakan dulu sebelum diganti data lain.
+- Halaman tampil dari simpanan terenkripsi di browser, lalu memeriksa simpanan terbaru di GitHub. Selama halaman terbuka, simpanan orang lain diambil tiap menit tanpa mengganggu form yang sedang diisi.
+- Satu kali simpan = satu commit. Bila ada yang menyimpan lebih dulu, perubahan dijalankan ulang di atas data terbaru.
+- Token yang ditolak GitHub tidak menutup website. Data tetap bisa dilihat dari salinan yang tayang, dan muncul pemberitahuan untuk memasang token baru.
+- Tab yang lama terbuka diberi tahu bila ada versi baru.
 
 ## Pertama kali dipakai
 

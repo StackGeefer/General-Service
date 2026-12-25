@@ -31,9 +31,9 @@
   function baris(r) { return (r.l || []).concat(r.b || []); }
   // Lokasi atau barang yang ternyata belum dikerjakan saat reservasi ditandai selesai
   function sisa(r, x) { return r.status === 'Selesai' && x.r === 0; }
-  // Tahun sebelumnya ikut dimuat, supaya pekerjaan yang dijadwalkan Desember dan selesai Januari tetap terbaca
+  // Tahun sebelum dan sesudahnya ikut dimuat, supaya pekerjaan di sekitar pergantian tahun tetap terbaca
   async function muat(c, bln) {
-    [G.today(), c.S.hari, bln].forEach(function (t) { if (t) { c.thn[t.slice(0, 4)] = 1; c.thn[t.slice(0, 4) - 1] = 1; } });
+    [G.today(), c.S.hari, bln].forEach(function (t) { if (t) [-1, 0, 1].forEach(function (n) { c.thn[+t.slice(0, 4) + n] = 1; }); });
     await Promise.all(Object.keys(c.thn).map(function (y) { return DB.get(berkas(c, y)); }));
   }
   function diHari(c, t) { return semua(c).filter(function (r) { return aktif(r) && r.tgl <= t && akhir(r) >= t; }).sort(urut); }
@@ -68,6 +68,8 @@
     if (!j.nama) semua(c).filter(function (r) { return r.jns === j.k && aktif(r); }).sort(urut).forEach(function (r) { (r.b || []).forEach(function (b) { if (b.n === v && b.h) x = b; }); });
     return x || (j.kenal && j.kenal(v)) || null;
   }
+  // Isi awal yang tidak punya kolom di form, mis. satuan batang untuk pohon
+  function tetap(j) { var o = {}; Object.keys(j.baru || {}).forEach(function (k) { if (!j.kolom.some(function (z) { return z.k === k; })) o[k] = j.baru[k]; }); return o; }
   function barisBaru(c, j) { var x = Object.assign({ i: '', n: '', lk: '', uk: '', q: '', s: '', h: '' }, j.baru), z = kenal(c, j, x.n); if (z) { x.h = x.h || z.h; x.s = x.s || z.s; } return x; }
   function baru(c, k) {
     var j = jn(c, k || c.S.jns), p = j.gs && G.orang(((c.atur() || {}).ttd || {}).was);
@@ -77,7 +79,10 @@
     var f = c.S.f; if (!$('#rsvForm')) return f;
     ['tgl', 'tgl2', 'jam', 'judul', 'keg', 'lok', 'hp', 'nomor', 'pic', 'zona', 'ket', 'fungsi'].forEach(function (k) { if ($('#r_' + k)) f[k] = G.val('r_' + k); });
     if (f.manual) f.user = G.val('r_userm');
-    if ($('#rBaris')) f.b = G.$$('#rBaris .baris').map(function (d) { var x = {}; G.$$('[data-k]', d).forEach(function (e) { var v = e.value.trim(); x[e.getAttribute('data-k')] = e.hasAttribute('inputmode') && v ? G.angka(v) : v; }); return x; });
+    if ($('#rBaris')) f.b = G.$$('#rBaris .baris').map(function (d) {
+      var x = tetap(jn(c, f.jns)), z = JSON.parse(d.getAttribute('data-hasil') || 'null'); G.$$('[data-k]', d).forEach(function (e) { var v = e.value.trim(); x[e.getAttribute('data-k')] = e.hasAttribute('inputmode') && v ? G.angka(v) : v; });
+      if (z && z.kd === (x.i || x.n)) ['n', 'r', 'no'].forEach(function (k) { if (x[k] == null && z[k] != null) x[k] = z[k]; }); return x;
+    });
     return f;
   }
   // Isian yang pernah dipakai muncul lagi sebagai saran
@@ -86,9 +91,10 @@
   function saran(s, v) { return (typeof s === 'function' ? s(v) : s) || []; }
 
   function barisH(c, j, x) {
-    var z = kenal(c, j, x.i || x.n) || {};
-    return '<div class="baris">' + j.kolom.map(function (k) {
-      var v = x[k.k] == null ? '' : x[k.k], at = ' data-k="' + k.k + '" style="grid-column:span ' + k.w + '" aria-label="' + esc(k.t) + '" data-chg="rsv.baris"' + (k.k === 'h' && v && v === z.h ? ' data-auto="' + esc(G.nf(v)) + '"' : '');
+    var z = kenal(c, j, x.i || x.n) || {}, kd = x.i || x.n;
+    // Hasil dan nomor resi tidak punya kolom di form ini, jadi dititipkan di barisnya supaya tidak hilang saat disimpan
+    return '<div class="baris"' + (kd ? ' data-hasil="' + esc(JSON.stringify({ kd: kd, n: x.n, r: x.r, no: x.no })) + '"' : '') + '>' + j.kolom.map(function (k) {
+      var v = x[k.k] == null ? '' : x[k.k], at = ' data-k="' + k.k + '" style="grid-column:span ' + k.w + '" aria-label="' + esc(k.t) + '" data-chg="rsv.baris"' + (k.num ? ' data-inp="rsv.ketik"' : '') + (k.k === 'h' && v && v === z.h ? ' data-auto="' + esc(G.nf(v)) + '"' : '');
       return k.o ? '<select class="select sm"' + at + '>' + G.opts(saran(k.o, v), v) + '</select>' : '<input class="input sm"' + at + ' value="' + esc(k.num && v !== '' ? G.nf(v) : v) + '" placeholder="' + esc(k.t) + '"' + (k.num ? ' inputmode="decimal"' : '') + (k.saran ? ' list="r_dl_' + k.k + '"' : '') + ' autocomplete="off">';
     }).join('') + '<button type="button" class="icon-btn" data-act="rsv.hapusBaris" aria-label="Hapus baris ini">×</button></div>';
   }
@@ -170,7 +176,7 @@
     }).join('') + '</ul>' + (l.length > 8 ? '<p class="small muted ket2">' + (l.length - 8) + ' lainnya ada di menu Riwayat Pelayanan.</p>' : '') + '</div>' : '') + '</div>';
   }
   function segarSisi(c) { $('#rsvHari').outerHTML = kartuHari(c); $('#rsvBuka').outerHTML = kartuBuka(c); }
-  function segarForm(c) { var e = $('#rsvForm'); if (e) e.outerHTML = form(c); }
+  function segarForm(c) { var e = $('#rsvForm'); if (e) G.tukar(e, form(c)); }
   function segarInfo(c) { baca(c); var e = $('#rInfo'); if (e) e.innerHTML = info(c); }
   function segarDaftar(c) { var j = jn(c, c.S.f.jns); $('#rDaftar').innerHTML = hDaftar(c, j); }
   function segarPilih(c) { $('#rPilih').innerHTML = hPilih(c, jn(c, c.S.f.jns)); segarInfo(c); }
@@ -217,7 +223,7 @@
   async function status(id, st) {
     var c = C(), r = satu(c, id); if (!r) return;
     if (st === 'Batal' && !(await G.ask('Batalkan reservasi ini?', '<p>' + esc(kepala(c, r) + ', ' + G.fmtDate(r.tgl)) + '.</p><p class="muted small">Reservasi tidak dihapus. Data tetap ada di Riwayat Pelayanan dan bisa dijadwalkan lagi.</p>', 'Batalkan reservasi', true))) return;
-    if (await tulis(c, ganti(c, r, { status: st }), st === 'Batal' ? 'Reservasi dibatalkan' : 'Reservasi dijadwalkan lagi')) { G.closeDrawer(); return G.render(); }
+    if (await tulis(c, ganti(c, r, { status: st }), st === 'Batal' ? 'Reservasi dibatalkan' : 'Reservasi dijadwalkan lagi')) { G.closeDrawer(); G.bacaIsian(G.route()); return G.render(); }
   }
 
   // ---------- Hasil pekerjaan ----------
@@ -235,10 +241,11 @@
     if (salah) return G.toast('Angka tidak terbaca. Contoh: 1.250,5', true); if (!o.sls.tgl) return G.toast('Isi tanggal selesai', true); if (o.sls.tgl > G.today()) return G.toast('Tanggal selesai tidak boleh melewati hari ini', true);
     if ((j.sat || !j.lokasi) && a.length && !jml(a.map(function (x) { return x.r; }))) return G.toast('Isi volume atau jumlah yang dikerjakan', true);
     var baru1 = r.status !== 'Selesai', ss = a.filter(function (x) { return x.r === 0; });
-    o[k] = a; if (!(await tulis(c, ganti(c, r, o), 'No. ' + r.no + ' selesai'))) return; G.closeDrawer();
+    o[k] = a; if (!(await tulis(c, ganti(c, r, o), 'No. ' + r.no + ' selesai'))) return; G.closeDrawer(); G.bacaIsian(G.route());
     // Yang belum dikerjakan disiapkan di form, tinggal pilih tanggal barunya
     if (baru1 && ss.length && await G.ask('Jadwalkan yang belum dikerjakan?', '<p>' + ss.length + (j.lokasi ? ' lokasi' : ' baris') + ' belum dikerjakan: ' + esc(ss.slice(0, 5).map(function (x) { return x.n; }).join(', ')) + (ss.length > 5 ? ', dan lainnya' : '') + '.</p>', 'Siapkan reservasi')) {
       var f = Object.assign(baru(c, r.jns), { tgl: G.addDays(G.today(), 1), manual: !G.orang(r.user), ket: 'Lanjutan reservasi No. ' + r.no }); ['fungsi', 'user', 'hp', 'judul', 'keg', 'lok', 'pic', 'zona', 'jam'].forEach(function (z) { if (r[z]) f[z] = r[z]; });
+      if (!(await G.bolehTimpa(c.id))) return G.render();
       f[k] = ss.map(function (x) { var y = Object.assign({}, x); delete y.r; return y; }); bersih(c); c.S.edit = null; c.S.jns = r.jns; c.S.f = f; if (G.route() !== c.id) { location.hash = '#/' + c.id; return; }
     }
     return G.render();
@@ -334,10 +341,18 @@
   }
 
   function bersih(c) { c.S.q = ''; c.S.g = ''; }
+  // Tiga menu memakai id form yang sama, jadi dipastikan dulu form mana yang sedang tampil
+  function tampil(c) { return $('#view').getAttribute('data-r') === c.id && !!$('#rsvForm'); }
+  function isian(c) {
+    var S = c.S, ubah; if (tampil(c)) baca(c); if (!S.f) return null;
+    ubah = !G.samaIsi(S.f, S.edit ? S.asal : Object.assign(baru(c, S.f.jns), { tgl: S.f.tgl, tgl2: S.f.tgl2 })); return S.edit || ubah ? { f: S.f, edit: S.edit, asal: S.asal, jns: S.jns, hari: S.hari, ubah: ubah } : null;
+  }
   G.mod.rsv = {
     simpan: simpan, hasilSimpan: hasilSimpan,
     jenis: function (el) { var c = C(), f = baca(c), k = el.getAttribute('data-v'); if (k === f.jns || c.S.edit) return; bersih(c); c.S.jns = k; c.S.f = Object.assign(baru(c, k), { tgl: f.tgl, tgl2: f.tgl2 }); segarForm(c); },
     ubah: function () { segarInfo(C()); },
+    // Perkiraan biaya ikut dihitung sambil mengetik, jadi halaman tidak bergeser saat tombol Simpan ditekan
+    ketik: function () { var c = C(); clearTimeout(P.tk); P.tk = setTimeout(function () { if (tampil(c)) segarInfo(c); }, 350); },
     fungsi: function (el) { var c = C(), f = baca(c); f.fungsi = el.value; f.user = ''; f.manual = f.fungsi !== '' && !G.pekerja(f.fungsi).length; $('#rUser').innerHTML = hUser(f); },
     user: function (el) { var f = baca(C()); f.manual = el.value === '*'; f.user = f.manual ? '' : el.value; if (f.manual) { $('#rUser').innerHTML = hUser(f); $('#r_userm').focus(); } },
     daftarUser: function () { var f = baca(C()); f.manual = false; f.user = ''; $('#rUser').innerHTML = hUser(f); },
@@ -368,9 +383,10 @@
     lihat: function (el) { var c = C(); lihat(c, satu(c, el.getAttribute('data-id'))); },
     hasil: function (el) { var c = C(); formHasil(c, satu(c, el.getAttribute('data-id'))); },
     pdf: function (el) { var c = C(); return dokumen(c, satu(c, el.getAttribute('data-id'))); },
-    ubahData: function (el) {
-      var c = C(), r = satu(c, el.getAttribute('data-id')), j = jn(c, r.jns); bersih(c); c.S.edit = r.id; c.S.hari = r.tgl;
-      c.S.f = Object.assign(baru(c, r.jns), JSON.parse(JSON.stringify(r)), { manual: !G.orang(r.user) }); if (!j.lokasi && !c.S.f.b.length) c.S.f.b = [barisBaru(c, j)];
+    ubahData: async function (el) {
+      var c = C(), r = satu(c, el.getAttribute('data-id')), j = jn(c, r.jns); if (!(await G.bolehTimpa(c.id))) return; bersih(c); c.S.edit = r.id; c.S.hari = r.tgl;
+      c.S.f = Object.assign(baru(c, r.jns), JSON.parse(JSON.stringify(r)), { manual: !G.orang(r.user), hp: G.hp(r.hp) }); if (!j.lokasi && !c.S.f.b.length) c.S.f.b = [barisBaru(c, j)];
+      c.S.asal = JSON.parse(JSON.stringify(c.S.f));
       G.closeDrawer(); if (G.route() === c.id) { segarForm(c); segarSisi(c); $('#rsvForm').scrollIntoView({ block: 'start' }); } else location.hash = '#/' + c.id;
     },
     batal: function (el) { return status(el.getAttribute('data-id'), 'Batal'); }, jadwal: function (el) { return status(el.getAttribute('data-id'), 'Terjadwal'); },
@@ -388,6 +404,11 @@
     daftar: function (c) {
       c.thn = {}; c.S = { hari: '', f: null, edit: null, jns: c.jenis[0].k, a: '', g: '', q: '', flt: { status: '', jns: '', fungsi: '', q: '' } }; M[c.id] = c;
       G.routes[c.id] = { t: c.nama, s: c.ket, need: ['master'], view: function (v) { return view(c, v); } };
+      G.formulir(c.id, {
+        ambil: function () { return isian(c); }, pasang: function (d) { ['f', 'edit', 'asal', 'jns', 'hari'].forEach(function (k) { c.S[k] = d[k]; }); },
+        segar: async function () { await muat(c); if (tampil(c)) { segarSisi(c); segarInfo(c); } },
+        hari: function (lama, kini) { var ada = isian(c); if (P.bln === lama.slice(0, 7)) P.bln = kini.slice(0, 7); if (c.S.hari !== lama) return; c.S.hari = kini; if (c.S.f && !ada) c.S.f = baru(c, c.S.f.jns); }
+      });
       // Alamat lama, sebelum riwayatnya jadi satu menu
       G.routes[c.id + '-riwayat'] = { t: 'Riwayat Pelayanan', s: '', view: function () { location.replace('#/' + RW + '/' + c.id); } };
       return {

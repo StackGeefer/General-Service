@@ -42,6 +42,14 @@ tr.redup td { opacity: .55; }
 .note + .note { margin-top: 8px; }
 .view > .note { margin-bottom: 14px; }
 
+/* Pemberitahuan di atas halaman: versi baru, token GitHub, dan koneksi */
+.kabar { padding: 0 32px; }
+.kabar .note { margin-top: 10px; }
+.dot.putus { background: #fbbf24; box-shadow: 0 0 0 3px rgba(251, 191, 36, .2); }
+.nav [hidden] { display: none !important; }
+.login.gagal { grid-template-columns: 1fr; grid-template-rows: 1fr; }
+.login.gagal .login-card { height: max-content; }
+
 /* Daftar harian KRP */
 .harih { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
 .harih .icon-btn { font-size: 24px; line-height: 1; width: 40px; height: 40px; border: 1px solid var(--line); }
@@ -310,6 +318,7 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
 @media (max-width: 420px) { .fleet-form { gap: 12px 10px; } .card-pad { padding: 16px 14px; } }
 /* Di HP nama menu tetap tampil di bawah ikon */
 @media (max-width: 960px) {
+  .kabar { padding: 0 16px; }
   .app { align-content: start; }
   .nav a { flex-direction: column; gap: 4px; padding: 8px 10px; font-size: 11px; text-align: center; }
   .nav a span.lbl { display: block; max-width: 84px; line-height: 1.2; }

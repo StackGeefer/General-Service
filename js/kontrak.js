@@ -159,7 +159,7 @@
 
   // tautan dan grafik dipakai halaman Babat, Cleaning Service, dan Layanan Service: rekapnya dicocokkan dengan catatan kontrak
   function tautan(kid, bln, nilai) {
-    var k = kb(kid), n = Math.round(nilai || 0); if (!k) return '';
+    var k = kb(kid), n = Math.round(nilai || 0); if (!k || !G.fitur('kontrak')) return '';
     var l = rs().filter(function (r) { return r.k === kid && r.bln === bln; }), t = jml(l), ln = '<a href="#/kontrak/' + esc(kid) + '">Monitoring Kontrak</a>', ed = G.canEdit() && l.length < 2;
     if (l.length && Math.abs(t - n) < 1) return '<div class="note ok">Nilainya sama dengan ' + ln + ': ' + G.rp(t) + '. ' + esc(st(l[0])[1]) + '.</div>';
     if (l.length) return n ? '<div class="note warn kepala"><span>' + ln + ' mencatat ' + G.rp(t) + ', rekap ini ' + G.rp(n) + '.</span>' + (ed ? G.btn('Samakan dengan rekap', 'kontrak.masuk', { cls: 'sm', id: kid, v: bln + '|' + n }) : '') + '</div>' : '<div class="note">' + ln + ' mencatat ' + G.rp(t) + ' untuk bulan ini. Rinciannya belum ada di halaman ini.</div>';
@@ -167,7 +167,7 @@
   }
 
   function grafik(kid, bln) {
-    var k = kb(kid), h = k && hitung(k); if (!h || !h.l.length) return '';
+    var k = kb(kid), h = k && hitung(k); if (!h || !h.l.length || !G.fitur('kontrak')) return '';
     return '<div class="card card-pad"><h4 class="section-title">Tagihan 12 bulan terakhir</h4>' + G.kolom(G.blnDaftar(G.blnTambah(bln, -11), bln).map(function (m) { return { l: G.blnS(m), th: m.slice(5) === '01' ? m.slice(0, 4) : '', v: h.per[m] || 0, on: m === bln, t: G.monthName(m) + '|' + (h.per[m] == null ? 'Belum dicatat' : G.rp(h.per[m])) }; }), 'Tagihan ' + k.nama + ' 12 bulan terakhir') + '<p class="small muted ket2">Dari <a href="#/kontrak/' + esc(kid) + '">Monitoring Kontrak</a>.</p></div>';
   }
 
@@ -232,8 +232,15 @@
   var KOL = [['No', 5], ['Bulan pekerjaan', 18], ['PR', 14], ['RO / PO', 14], ['SA', 16], ['Invoice', 24], ['Tanggal invoice', 13], ['Nilai tanpa PPN', 19, '#,##0'], ['%', 8, '0.00%'], ['Kumulatif', 19, '#,##0'], ['% kumulatif', 11, '0.00%'], ['Keterangan', 44]];
   function info(k) { var h = hitung(k); return [['Nomor kontrak', k.no], ['Pekerjaan', k.judul || k.nama], ['Pihak kedua', k.vendor], ['Masa kontrak', G.fmtDate(k.mulai) + ' sampai ' + (G.fmtDate(k.akhir) || '-')], ['Nilai kontrak', k.nilai ? G.rp(k.nilai) + (k.nilaiAwal && k.nilaiAwal !== k.nilai ? ' (nilai awal ' + G.rp(k.nilaiAwal) + ')' : '') : '-'], ['Total realisasi', G.rp(h.tot) + (k.nilai ? ' (' + G.pct(h.pk, 2) + ')' : '')], ['Sisa nilai kontrak', k.nilai ? G.rp(h.sisa) : '-']].concat(k.tkdn ? [['Komitmen TKDN', G.nf(k.tkdn) + '%']] : []); }
 
-  G.routes.kontrak = { t: 'Monitoring Kontrak', s: 'Nilai, masa, dan realisasi tiap kontrak General Service', need: ['master'], view: viewKontrak };
-  G.routes.rk = { t: 'Realisasi RK', s: 'RKAP dan realisasi per program', need: ['master'], view: viewRk };
+  // Kedua menu ini bisa disembunyikan di Pengaturan. Data kontraknya tetap dimuat untuk vendor dan nomor kontrak di dokumen
+  function bila(view) {
+    return function (v) {
+      if (G.fitur('kontrak')) return view(v);
+      v.innerHTML = '<div class="card card-pad">' + G.empty('Menu ini sedang disembunyikan', 'Monitoring Kontrak dan Realisasi RK dibuka lagi setelah data SAP siap. Data yang sudah masuk tetap tersimpan.') + (G.canManage() ? '<div class="center">' + G.btn('Tampilkan lagi', 'app.fitur', { v: 'kontrak' }) + '</div>' : '') + '</div>';
+    };
+  }
+  G.routes.kontrak = { t: 'Monitoring Kontrak', s: 'Nilai, masa, dan realisasi tiap kontrak General Service', need: ['master'], view: bila(viewKontrak) };
+  G.routes.rk = { t: 'Realisasi RK', s: 'RKAP dan realisasi per program', need: ['master'], view: bila(viewRk) };
   G.mod.kontrak = {
     muat: muat, tautan: tautan, grafik: grafik, hitung: hitung, satu: kb, status: st,
     st: function (el) { K.st = el.getAttribute('data-v'); G.render(); }, th: function (el) { K.th = el.getAttribute('data-v'); G.renderKeep(); }, buka: function (el) { location.hash = '#/kontrak/' + el.getAttribute('data-id'); },

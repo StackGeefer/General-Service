@@ -97,16 +97,14 @@
           G.btn('Copy', 'krp.copy', { cls: 'sm', id: r.id }) + (G.canEdit() ? G.btn('Ubah', 'krp.ubahData', { cls: 'sm', id: r.id }) + G.btn('Batalkan', 'krp.batal', { cls: 'sm danger', id: r.id }) : '') + '</div></div>';
       }).join('') + '</div>' : '<p class="muted center" style="margin:28px 0">Belum ada request untuk tanggal ini.</p>') + '</div>';
   }
-  async function muat(t) { await DB.get(bln(t)); }
+  function muat(t) { return DB.get(bln(t)); }
   async function view(v) {
     K.hari = K.hari || G.today(); K.f = K.f || baru();
-    G.S.krpBulan = (await DB.names('krp-')).slice(-3);
-    for (var i = 0; i < G.S.krpBulan.length; i++) await DB.get(G.S.krpBulan[i]);
-    await muat(K.hari); await muat(K.f.tgl || K.hari);
+    var r = await Promise.all([DB.getSemua('krp-', 3), muat(K.hari), muat(K.f.tgl || K.hari)]); G.S.krpBulan = r[0];
     v.innerHTML = '<div class="fleet-grid">' + (G.canEdit() ? form() : '') + '<div class="fleet-side">' + kartuHari() + '</div></div>';
   }
   function segarHari() { var e = $('#krpHari'); if (e) e.outerHTML = kartuHari(); }
-  function segarForm() { var e = $('#krpForm'); if (e) e.outerHTML = form(); }
+  function segarForm() { var e = $('#krpForm'); if (e) G.tukar(e, form()); }
   function cari(id) { var out = null; [K.hari.slice(0, 7), K.bulan.replace('krp-', '')].forEach(function (m) { if (!out && m) out = (DB.peek('krp-' + m) || []).filter(function (r) { return r.id === id; })[0]; }); return out; }
 
   async function simpan() {
@@ -139,7 +137,7 @@
     if (st === 'Batal' && !(await G.ask('Batalkan request ini?', '<p>' + esc(r.sebut + ', ' + r.rute + ', ' + G.fmtDate(r.tgl) + '.') + '</p><p class="muted small">Request tidak dihapus. Data tetap ada di Riwayat KRP dan bisa dijadwalkan lagi.</p>', 'Batalkan request', true))) return;
     var ch = {}; ch[bln(r.tgl)] = function (l) { return l.map(function (x) { return x.id === id ? G.cap(Object.assign({}, x, { status: st })) : x; }); };
     G.loading('Menyimpan…');
-    try { await DB.save(ch, 'kendaraan KRP'); G.toast('Status diubah: ' + st); G.render(); } catch (e) { G.toast('Belum tersimpan. ' + e.message, true); } finally { G.loading(false); }
+    try { await DB.save(ch, 'kendaraan KRP'); G.toast('Status diubah: ' + st); G.bacaIsian(G.route()); G.render(); } catch (e) { G.toast('Belum tersimpan. ' + e.message, true); } finally { G.loading(false); }
   }
 
   // ---------- Riwayat ----------
@@ -213,6 +211,15 @@
       baris: rows.map(function (r, i) { return [i + 1, G.fmtDate(r.tgl), r.jam.replace(':', '.'), r.fungsi, r.user, r.sebut, r.keperluan, r.rute, +r.pax || '', r.unit, r.nopol, r.driver, G.hp(r.hp), r.status, r.catatan]; }) }]);
   }
 
+  function isian() {
+    if ($('#krpForm')) bacaForm(); if (!K.f) return null;
+    var ubah = !G.samaIsi(K.f, K.edit ? K.asal : Object.assign(baru(), { tgl: K.f.tgl })); return K.edit || ubah ? { f: K.f, edit: K.edit, asal: K.asal, hari: K.hari, ubah: ubah } : null;
+  }
+  G.formulir('krp', {
+    ambil: isian, pasang: function (d) { K.f = d.f; K.edit = d.edit; K.asal = d.asal; K.hari = d.hari; },
+    segar: async function () { await muat(K.hari); segarHari(); if ($('#k_warn')) $('#k_warn').innerHTML = warn(K.f); },
+    hari: function (lama, kini) { var ada = isian(); if (K.bulan === bln(lama)) K.bulan = bln(kini); if (K.hari !== lama) return; K.hari = kini; if (K.f && !ada) K.f = baru(); }
+  });
   G.routes.krp = { t: 'Kendaraan KRP', s: 'Request kendaraan dan daftar harian', need: ['master', 'unit'], view: view };
   G.routes['krp-riwayat'] = { t: 'Riwayat KRP', s: 'Rekap request per bulan', need: ['master', 'unit'], view: riwayat };
   G.routes['krp-unit'] = { t: 'Data Kendaraan', s: 'Kondisi unit, alokasi, dan driver', need: ['master', 'unit'], view: dataUnit };
@@ -237,9 +244,9 @@
     geser: async function (el) { K.hari = G.addDays(K.hari, +el.getAttribute('data-v')); await muat(K.hari); if (!K.edit && K.f && !K.f.user && !K.f.tujuan) { K.f.tgl = K.hari; segarForm(); } segarHari(); },
     copyHari: function () { return G.copy(teks(K.hari), 'Daftar ' + G.fmtDate(K.hari) + ' tersalin'); },
     copy: function (el) { var r = cari(el.getAttribute('data-id')); if (r) { var i = daftar(r.tgl).map(function (x) { return x.id; }).indexOf(r.id); return G.copy('Tgl ' + G.dmy(r.tgl) + '\n\n' + blok(r, i < 0 ? 1 : i + 1), 'Request tersalin'); } },
-    ubahData: function (el) {
-      var r = cari(el.getAttribute('data-id')); if (!r) return;
-      K.edit = r.id; K.f = Object.assign(baru(), r, { manual: !G.orang(r.user), sebutAuto: false }); K.hari = r.tgl;
+    ubahData: async function (el) {
+      var r = cari(el.getAttribute('data-id')); if (!r || !(await G.bolehTimpa('krp'))) return;
+      K.edit = r.id; K.f = Object.assign(baru(), r, { manual: !G.orang(r.user), sebutAuto: false, hp: G.hp(r.hp) }); K.asal = Object.assign({}, K.f); K.hari = r.tgl;
       if (G.route() === 'krp') { segarForm(); segarHari(); $('#krpForm').scrollIntoView({ block: 'start' }); } else location.hash = '#/krp';
     },
     batal: function (el) { return status(el.getAttribute('data-id'), 'Batal'); }, selesai: function (el) { return status(el.getAttribute('data-id'), 'Selesai'); }, jadwal: function (el) { return status(el.getAttribute('data-id'), 'Terjadwal'); },

@@ -6,14 +6,14 @@
   <meta http-equiv="Cache-Control" content="no-cache">
   <meta name="robots" content="noindex">
   <title>General Service</title>
-  <meta name="description" content="General Service Rantau Field: kendaraan KRP, reservasi tatap muka, daftar RDP, layanan service, cleaning service, babat, dan monitoring kontrak.">
+  <meta name="description" content="General Service Rantau Field: kendaraan KRP, reservasi tatap muka, daftar RDP, layanan service, cleaning service, dan babat.">
   <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2240%20110%201780%201360%22%3E%3Cpath%20fill%3D%22%23ED1C2E%22%20d%3D%22M973%20132H1400Q1500%20132%201555%20215L1790%20578H1360Q1262%20578%201207%20495Z%22%2F%3E%3Cpath%20fill%3D%22%23ACC42A%22%20d%3D%22M1360%20690H1790L1555%201052Q1500%201135%201400%201135H973L1207%20773Q1262%20690%201360%20690Z%22%2F%3E%3Cpath%20fill%3D%22%23006CB8%22%20d%3D%22M655%20690H1110Q1050%20735%201020%20785L648%201362Q593%201447%20495%201447H64L500%20775Q555%20690%20655%20690Z%22%2F%3E%3C%2Fsvg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <meta name="theme-color" content="#0b1730">
-  <link rel="stylesheet" href="css/style.css?v=20261224f">
-  <link rel="stylesheet" href="css/gs.css?v=20261224f">
+  <link rel="stylesheet" href="css/style.css?v=20261225a">
+  <link rel="stylesheet" href="css/gs.css?v=20261225a">
 </head>
 <body>
   <div class="app">
@@ -37,9 +37,9 @@
         <a href="#/cs" data-route="cs" title="Cleaning Service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3 11 11"/><path d="M8 11h7l2 10H4z"/><path d="M8 21v-4M12 21v-4"/><path d="M19 4v4M17 6h4"/></svg><span class="lbl">Cleaning Service</span></a>
         <a href="#/babat" data-route="babat" title="Babat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M7 21c0-5-1-8-3-10M8 21c0-6 1-11 4-15M13 21c0-5 2-9 6-11"/></svg><span class="lbl">Babat</span></a>
         <a href="#/pelayanan-riwayat" data-route="pelayanan-riwayat" title="Riwayat Pelayanan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 3"/></svg><span class="lbl">Riwayat Pelayanan</span></a>
-        <div class="nav-group">Kontrak &amp; Anggaran</div>
-        <a href="#/kontrak" data-route="kontrak" title="Monitoring Kontrak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m8.5 14.5 2.3 2.3 4.7-4.7"/></svg><span class="lbl">Monitoring Kontrak</span></a>
-        <a href="#/rk" data-route="rk" title="Realisasi RK"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M8.5 20v-7M13 20V9M17.5 20v-4"/></svg><span class="lbl">Realisasi RK</span></a>
+        <div class="nav-group" data-fitur="kontrak" hidden>Kontrak &amp; Anggaran</div>
+        <a href="#/kontrak" data-route="kontrak" data-fitur="kontrak" hidden title="Monitoring Kontrak"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="m8.5 14.5 2.3 2.3 4.7-4.7"/></svg><span class="lbl">Monitoring Kontrak</span></a>
+        <a href="#/rk" data-route="rk" data-fitur="kontrak" hidden title="Realisasi RK"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V4M4 20h16"/><path d="M8.5 20v-7M13 20V9M17.5 20v-4"/></svg><span class="lbl">Realisasi RK</span></a>
         <div class="nav-group">Data</div>
         <a href="#/pekerja" data-route="pekerja" title="Data Pekerja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="lbl">Data Pekerja</span></a>
         <a href="#/tko" data-route="tko" title="TKO &amp; Referensi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5M9 7h7M9 11h5"/></svg><span class="lbl">TKO &amp; Referensi</span></a>
@@ -52,6 +52,7 @@
     </aside>
     <main class="main">
       <header class="topbar"><div><h1 id="pageTitle">General Service</h1><div class="sub" id="pageSub"></div></div></header>
+      <div class="kabar" id="kabar"></div>
       <section class="view" id="view"></section>
     </main>
   </div>
@@ -62,23 +63,22 @@
   <div class="login hidden" id="login"></div>
   <div class="loading hidden" id="loading"><div class="box"><div class="spinner"></div><div id="loadingText">Memproses…</div></div></div>
   <div class="toast-wrap" id="toasts"></div>
-  <script src="js/core.js?v=20261224f"></script>
-  <script src="js/store.js?v=20261224f"></script>
-  <script src="js/vault.js?v=20261224f"></script>
-  <script src="js/brand.js?v=20261224f"></script>
-  <script src="js/db.js?v=20261224f"></script>
-  <script src="js/krp.js?v=20261224f"></script>
-  <script src="js/rapat.js?v=20261224f"></script>
-  <script src="js/rdp.js?v=20261224f"></script>
-  <script src="js/xlsx.js?v=20261224f"></script>
-  <script src="js/kontrak.js?v=20261224f"></script>
-  <script src="js/reservasi.js?v=20261224f"></script>
-  <script src="js/layanan.js?v=20261224f"></script>
-  <script src="js/cs.js?v=20261224f"></script>
-  <script src="js/babat.js?v=20261224f"></script>
-  <script src="js/data.js?v=20261224f"></script>
-  <script src="js/cetak.js?v=20261224f"></script>
-  <script src="js/app.js?v=20261224f"></script>
-  <script>GS.start();</script>
+  <script src="js/core.js?v=20261225a"></script>
+  <script src="js/store.js?v=20261225a"></script>
+  <script src="js/vault.js?v=20261225a"></script>
+  <script src="js/brand.js?v=20261225a"></script>
+  <script src="js/db.js?v=20261225a"></script>
+  <script src="js/krp.js?v=20261225a"></script>
+  <script src="js/rapat.js?v=20261225a"></script>
+  <script src="js/rdp.js?v=20261225a"></script>
+  <script src="js/xlsx.js?v=20261225a"></script>
+  <script src="js/kontrak.js?v=20261225a"></script>
+  <script src="js/reservasi.js?v=20261225a"></script>
+  <script src="js/layanan.js?v=20261225a"></script>
+  <script src="js/cs.js?v=20261225a"></script>
+  <script src="js/babat.js?v=20261225a"></script>
+  <script src="js/data.js?v=20261225a"></script>
+  <script src="js/cetak.js?v=20261225a"></script>
+  <script src="js/app.js?v=20261225a"></script>
 </body>
 </html>

@@ -66,6 +66,33 @@
       }).join('') : '<tr><td colspan="' + heads.length + '" class="muted kosong">' + esc(kosong || 'Tidak ada data') + '</td></tr>') + '</tbody>' + (kaki ? '<tfoot>' + kaki.map(function (c) { return '<tr>' + c.map(sel).join('') + '</tr>'; }).join('') + '</tfoot>' : '') + '</table></div>';
   };
 
+  // ---------- Isian form ----------
+  /*
+   * Tiap halaman berisi form mendaftar di sini: { ambil(), pasang(d), segar(), hari(lama, kini) }.
+   *  - ambil : baca form yang sedang tampil, hasilnya null bila belum ada isinya. ubah = sudah berbeda dari isi awalnya,
+   *            tanggal saja belum dihitung
+   *  - pasang: kembalikan isian sesudah halaman dimuat ulang
+   *  - segar : gambar ulang daftar di samping form dengan data terbaru, formnya tidak disentuh
+   *  - hari  : tanggal berganti saat halaman masih terbuka
+   */
+  G.FM = {};
+  G.formulir = function (id, o) { G.FM[id] = o; };
+  G.bacaIsian = function (id) { return G.FM[id] ? G.FM[id].ambil() : null; };
+  // Ditanyakan sebelum isi form diganti dengan data lain
+  G.bolehTimpa = function (id) { var d = G.bacaIsian(id); return d && d.ubah ? G.ask('Ganti isian yang belum disimpan?', '<p>Form ini sedang terisi dan belum disimpan. Kalau dilanjutkan, isinya diganti.</p>', 'Ganti isian', true) : Promise.resolve(true); };
+  // Dua isian dianggap sama bila hanya berbeda di kolom yang kosong, atau angka yang ditulis sebagai teks
+  function inti(x) {
+    if (Array.isArray(x)) { x = x.map(inti).filter(function (y) { return y !== undefined; }); return x.length ? x : undefined; }
+    if (x && typeof x === 'object') { var o = {}, n = 0; Object.keys(x).sort().forEach(function (k) { var y = inti(x[k]); if (y !== undefined) { o[k] = y; n++; } }); return n ? o : undefined; }
+    return x === '' || x == null || x === false ? undefined : String(x);
+  }
+  G.samaIsi = function (a, b) { return JSON.stringify(inti(a)) === JSON.stringify(inti(b)); };
+  // Ganti satu bagian halaman. Kolom yang sedang dipakai di dalamnya tetap mendapat fokus
+  G.tukar = function (el, html) {
+    var a = document.activeElement, id = a && el.contains(a) && a.id, s = id && a.selectionStart; el.outerHTML = html;
+    var b = id && document.getElementById(id); if (b) { b.focus({ preventScroll: true }); try { if (s != null) b.setSelectionRange(s, s); } catch (e) { /* bukan kolom teks */ } }
+  };
+
   // ---------- Toast, loading, konfirmasi, drawer ----------
   G.toast = function (msg, bad) {
     var box = G.$('#toasts'), t = document.createElement('div');
@@ -188,6 +215,10 @@
   };
   G.adaDraf = function () { return drafs.some(function (d) { return d.n() > 0; }); };
   G.tahan = function () { return drafs.some(function (d) { return d.tahan(); }); };
+
+  // ---------- Menu yang bisa disembunyikan ----------
+  // Pilihannya disimpan di master.fitur dan berlaku untuk semua akun. Datanya tidak ikut disembunyikan dari modul lain
+  G.fitur = function (k) { return !!((DB.peek('master') || {}).fitur || {})[k]; };
 
   // ---------- Hak akses ----------
   G.canEdit = function () { return !!G.S.user && Vault.canSave(G.S.user.role); };
