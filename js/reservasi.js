@@ -395,12 +395,29 @@
     spkForm: function () { return spkForm(C(), P.bln); }, spk: function (el) { return spk(C(), el.getAttribute('data-v')); }
   };
 
+  // Dipakai Beranda: isi tiap layanan tanpa membuka menunya
+  function untuk(c) {
+    return { id: c.id, nama: c.nama, muat: function () { return muat(c); }, semua: function () { return semua(c).filter(aktif); }, hari: function (t) { return diHari(c, t); }, kepala: function (r) { return kepala(c, r); }, rinci: function (r) { return rinci(jn(c, r.jns), r); },
+      lewat: function () { return semua(c).filter(telat).sort(urut); }, foto: function () { return semua(c).filter(function (r) { return tanpaFoto(c, r); }).sort(urut); }, teks: function (t) { return teks(c, t); } };
+  }
+  Object.assign(G.mod.rsv, {
+    // Rincian satu reservasi. data-v = layanannya
+    bukaDari: function (el) { var c = M[el.getAttribute('data-v')]; P.m = c.id; lihat(c, satu(c, el.getAttribute('data-id'))); },
+    copyDari: function (el) { var v = el.getAttribute('data-v').split('|'); return G.copy(teks(M[v[0]], v[1]), 'Daftar ' + M[v[0]].nama + ' tersalin'); },
+    // Riwayat Pelayanan dengan saringan status, dibuka di bulan reservasi yang paling lama. data-v = layanan|saringan
+    lihatDari: function (el) {
+      var v = el.getAttribute('data-v').split('|'), c = M[v[0]], z = untuk(c), l = v[1] === 'foto' ? z.foto() : z.lewat(); P.m = c.id; if (l.length) P.bln = l[0].tgl.slice(0, 7);
+      c.S.flt = { status: v[1], jns: '', fungsi: '', q: '' }; c.hal.tab = 'rsv'; location.hash = '#/' + RW + '/' + c.id;
+    }
+  });
+
   // c: { id, nama, ket, jenis, area, data, atur(), lokasi(), lokasiBaru(area), info(f, j), tautan, pdfBulan(bln), spkRinci(bln), spkWas, riwayat() }
   //   riwayat() mengisi bagiannya di Riwayat Pelayanan: { ket: keterangan di bawah nama bulan, tab: pilihan dan tombol, isi }
   //   jenis: [{ k, t, lokasi | barisT + kolom, area, sat, penuh, judul, keg, lok, jam, zona, pic, foto, gs, harga, resi, jeda, kepala(r), txt(x, q), pdf(r, d) }]
   G.rsv = {
-    // S.bln di tiap menu menunjuk ke bulan yang sama
-    bulan: function (S) { Object.defineProperty(S, 'bln', { get: function () { return P.bln; }, set: function (b) { P.bln = b; } }); },
+    layanan: function () { return Object.keys(M).map(function (k) { return untuk(M[k]); }); },
+    // S = keadaan bagian rekap tiap menu. S.bln menunjuk ke bulan yang sama untuk semua menu
+    bulan: function (S, id) { M[id].hal = S; Object.defineProperty(S, 'bln', { get: function () { return P.bln; }, set: function (b) { P.bln = b; } }); },
     daftar: function (c) {
       c.thn = {}; c.S = { hari: '', f: null, edit: null, jns: c.jenis[0].k, a: '', g: '', q: '', flt: { status: '', jns: '', fungsi: '', q: '' } }; M[c.id] = c;
       G.routes[c.id] = { t: c.nama, s: c.ket, need: ['master'], view: function (v) { return view(c, v); } };

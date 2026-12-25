@@ -6,8 +6,10 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 
 | Menu | Isi |
 | --- | --- |
+| Beranda | Jadwal hari ini dan besok, yang perlu ditindaklanjuti, 7 hari ke depan, ringkasan bulan ini dan bulan lalu, serta pengingat keamanan data untuk Owner |
 | Kendaraan KRP | Request per tanggal, tombol **Copy Hari Ini**, peringatan unit rusak, bentrok, dan SIM habis |
-| Riwayat KRP, Data Kendaraan | Rekap bulanan ke Excel, kondisi unit, mobil pengganti, driver |
+| Riwayat KRP | Daftar dan rekap per bulan atau setahun menurut fungsi, tujuan, kendaraan, dan driver, lengkap ke Excel |
+| Data Kendaraan | Kondisi unit, mobil pengganti, driver |
 | Reservasi Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko sesuai harga maksimal kontrak, dua PDF, pengingat ketentuan SE |
 | Daftar RDP | Data rumah, unit AC per rumah atau kantor, request perbaikan AC dan listrik |
 | Layanan Service | Reservasi pantry, event, LPG rumah dinas, perlengkapan, kirim surat, karangan bunga, mess, dan mobilisasi |
@@ -20,6 +22,13 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | TKO & Referensi | Dokumen PDF |
 
 Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya tetap tersimpan dan tetap dipakai untuk vendor serta nomor kontrak di PDF. Owner atau Co-Owner bisa menampilkannya lagi di Pengaturan > Menu yang ditampilkan. Pilihannya ada di `master.fitur`, dan elemen menu yang ikut disembunyikan diberi `data-fitur` di `index.html`.
+
+## Beranda
+
+- `js/beranda.js` tidak menyimpan data sendiri. Tiap modul menyediakan isinya: `G.mod.krp`, `G.mod.rapat`, `G.mod.rdp`, dan `G.rsv.layanan()`.
+- Request KRP dan rapat yang tanggalnya sudah lewat bisa ditandai selesai sekaligus. Reservasi pekerjaan ditandai satu per satu, karena volume nyatanya perlu diisi.
+- Owner diingatkan bila baru ada satu akun yang bisa mengelola, cadangan sudah lebih dari 30 hari, atau token GitHub berakhir dalam 14 hari. Tanggal token diisi sendiri di Pengaturan > Koneksi GitHub, karena GitHub tidak memberitahukannya ke website.
+- Beranda bisa dimatikan di Pengaturan > Menu yang ditampilkan. Halaman pertama lalu kembali ke Kendaraan KRP.
 
 ## Reservasi pekerjaan
 
