@@ -36,10 +36,13 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Alurnya: isi form, **Copy** untuk dikirim ke pelaksana, cetak PDF, lalu tekan **Selesai** dan isi volume atau jumlah yang benar-benar dikerjakan. Yang belum dikerjakan bisa langsung disiapkan untuk tanggal baru.
 - PDF yang tersedia: Surat Perintah Pelaksanaan Pekerjaan, formulir permintaan alat, formulir permintaan konsumsi untuk pantry, SPK bulanan beserta rincian pekerjaannya, dan laporan bulanan.
 - Reservasi yang selesai otomatis masuk rekap bulan itu, menurut tanggal selesainya.
+- **Pakai lagi** membuat reservasi baru dengan isi yang sama untuk tanggal lain. Hasil, catatan, dan nomor suratnya tidak ikut.
 - Riwayat Pelayanan (`#/pelayanan-riwayat/<id>`) dipakai bersama. Isi tiap bagian datang dari `riwayat()` di menunya, dan bulan yang dipilih berlaku untuk semua bagian. Alamat lama seperti `#/babat-riwayat` tetap berfungsi.
 
 ## Tagihan bulanan
 
+- Harga satuan, volume kontrak, GL, WBS, management fee, kontrak, dan penanda tangan berlaku per bulan. Pengaturannya dibuka dari rekap bulan yang dipilih, dan isian baru berlaku mulai bulan itu. Rekap dan surat bulan sebelumnya tetap memakai isian lama. Di kode: `G.atur` dan `G.simpanAtur`, isinya di `master.<menu>.ver`.
+- Harga di laporan vendor disimpan bersama laporan bulan itu dan tidak mengubah pengaturan.
 - Realisasi cukup dicatat sekali di Monitoring Kontrak. Kumulatif, sisa, serapan, dan Realisasi RK dihitung dari catatan itu.
 - Rekap Babat dan Cleaning Service bisa dicocokkan dengan **Upload Excel bulanan** dari vendor. Bulan yang diupload memakai angka laporan, dan reservasi menjadi pembanding. File dibaca di browser dan tidak ikut disimpan. Untuk Babat dibaca sheet REALISASI, AREA, penebangan, dan REALISASI GABUNGAN. Untuk Cleaning Service dibaca sheet lap bulanan, peralatan, consumable, dan rekapitulasi.
 - Upload ulang bulan yang sama menggantikan isian bulan itu, setelah ada konfirmasi.
@@ -59,6 +62,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 
 ## Isian dan pembaruan otomatis
 
+- Di tabel isian, seperti harga konsumsi dan nilai area, **Enter** turun ke baris berikutnya dan **Shift + Enter** naik.
 - Tiap halaman yang punya form mendaftar lewat `G.formulir()` di `js/core.js`. Isian yang belum disimpan bertahan saat pindah menu dan saat halaman dimuat ulang, dan ditanyakan dulu sebelum diganti data lain.
 - Halaman tampil dari simpanan terenkripsi di browser, lalu memeriksa simpanan terbaru di GitHub. Selama halaman terbuka, simpanan orang lain diambil tiap menit tanpa mengganggu form yang sedang diisi.
 - Satu kali simpan = satu commit. Bila ada yang menyimpan lebih dulu, perubahan dijalankan ulang di atas data terbaru.
