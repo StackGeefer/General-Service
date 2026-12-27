@@ -151,17 +151,28 @@
     if (/^https?:$/.test(location.protocol)) {
       try {
         var t = await Promise.all([siteText('data/users.json'), siteText('data/akses.json')]);
+        if (t[0] && t[0].trim() === '[]') return mulaiUlang((JSON.parse(t[1] || 'null') || {}).ulang || '1');
         if (t[0]) { users = JSON.parse(t[0]); ak = JSON.parse(t[1] || 'null'); Store.setAll({ 's:users': t[0], 's:akses': t[1] || 'null' }).catch(function () {}); }
       } catch (e) { gagal = e; }
       // Koneksi putus: pakai salinan terakhir. Jangan sampai dikira website ini belum punya akun
       if (!users) { var u = await Store.get('s:users'); if (u) { users = JSON.parse(u); ak = JSON.parse((await Store.get('s:akses')) || 'null'); } }
     }
     S.fromSite = !!users;
-    if (!users) {
-      var l = await Store.get('f:data/users.json'); if (!l && gagal) { gagal.muat = true; throw gagal; }
-      users = l ? JSON.parse(l) : []; ak = JSON.parse((await Store.get('f:data/akses.json')) || 'null');
-    }
-    S.users = users; S.akses = ak; S.published = S.fromSite || !!(ak && ak.pub);
+    if (!users) return bootLokal(gagal);
+    S.users = users; S.akses = ak; S.published = true;
+  }
+  // Akun yang dibuat di browser ini dan belum dihubungkan ke GitHub, atau belum ada akun sama sekali
+  async function bootLokal(gagal) {
+    var l = await Store.get('f:data/users.json'), ak; if (!l && gagal) { gagal.muat = true; throw gagal; }
+    ak = JSON.parse((await Store.get('f:data/akses.json')) || 'null');
+    S.users = l ? JSON.parse(l) : []; S.akses = ak; S.published = !!(ak && ak.pub);
+  }
+  // users.json berisi [] berarti akun Owner dibuat ulang, mis. karena password-nya lupa. Salinan akun dan data lama di browser
+  // ini terkunci dengan password lama, jadi dibersihkan satu kali. tanda = waktu pengulangannya, dari akses.json
+  async function mulaiUlang(tanda) {
+    S.fromSite = false;
+    if ((await Store.get('s:ulang')) !== tanda) { await Store.buang((await Store.keys()).filter(function (k) { return /^(f|b|s|t):/.test(k); })); await Store.setAll({ 's:ulang': tanda }).catch(function () {}); }
+    return bootLokal(null);
   }
   async function unlockToken() {
     S.token = ''; S.mati = false;
@@ -181,7 +192,7 @@
     try {
       var r = await api('GET', '');
       if (!r.permissions || !r.permissions.push) throw new Error('Token ini belum punya izin tulis (Contents: Read and write) ke ' + REPO + '.');
-      var T = await sync(), remote = !!T.p['data/users.json'];
+      var T = await sync(), remote = !!T.p['data/users.json'] && JSON.parse(await text('data/users.json', T)).length > 0;
       if (remote && !was) throw new Error('Repo sudah berisi data website. Buka alamat website lalu masuk dengan akun yang ada, agar data itu tidak tertimpa.');
       var akses = { tok: await Vault.encrypt(S.saveKey, { t: tok }), pub: true, at: new Date().toISOString() }, files = { 'data/akses.json': JSON.stringify(akses) };
       if (!remote) {

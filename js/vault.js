@@ -11,7 +11,7 @@
  */
 (function (root) {
   'use strict';
-  var ITER = 600000, LAMA = 250000, PW_MIN = 10;
+  var ITER = 600000, LAMA = 250000, PW_MIN = 6;
   var UMUM = ['password', 'pertamina', 'generalservice', 'general', 'service', 'rantau', 'field', 'admin', 'owner', 'rahasia', 'sandi', 'bismillah', 'indonesia', 'medan', 'qwerty', 'abcd', '1234567890', '123456', '12345', '1234', '123'];
   var C = root.crypto || globalThis.crypto;
   var ROLES = {
@@ -86,7 +86,7 @@
   function lemah(pw, kata) {
     var s = String(pw).toLowerCase();
     UMUM.concat((kata || []).join(' ').toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w.length > 2; })).sort(function (a, b) { return b.length - a.length; }).forEach(function (w) { s = s.split(w).join(''); });
-    s = s.replace(/(19|20)\d\d/g, '').replace(/(.)\1+/g, '$1'); return s.length < 7;
+    s = s.replace(/(19|20)\d\d/g, '').replace(/(.)\1+/g, '$1'); return s.length < 4;
   }
   // 12 huruf dan angka acak tanpa yang mirip (l, 1, o, 0), mis. k7mp-x3qd-9wtr
   function acakPw() { var h = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.prototype.map.call(rnd(12), function (b, i) { return (i && i % 4 === 0 ? '-' : '') + h[b % 32]; }).join(''); }
