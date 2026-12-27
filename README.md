@@ -60,6 +60,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 
 - Semua isi `data/` terenkripsi (AES-256-GCM). Kuncinya dibungkus dengan password tiap pengguna.
 - `data/users.json` bisa diunduh siapa saja, jadi kekuatan password menentukan keamanan data. Password yang mudah ditebak ditolak (`Vault.lemah`), dan tombol **Buatkan** membuat password acak. Password baru dihitung dengan PBKDF2 600.000 putaran, sedangkan akun lama tetap 250.000 sampai password-nya diganti.
+- Kalau password Owner lupa dan tidak ada Co-Owner, datanya tidak bisa dibuka. Pindahkan isi `data/` ke `arsip/`, lalu isi `data/users.json` dengan `[]`, `data/index.json` dengan `[]`, dan `data/akses.json` dengan `{"ulang":"<waktu>"}`. Website menampilkan lagi halaman Buat akun Owner, dan datanya dimuat dari file cadangan.
 - Aturan CSP di `index.html` hanya mengizinkan kode dari website ini dan koneksi ke `api.github.com`. Jangan memakai skrip, font, atau `onclick` langsung di HTML. Library ada di `vendor/`, font di `assets/font/` (lisensi OFL).
 - Token GitHub hanya terbuka untuk peran Owner Utama, Co-Owner, dan Admin GS. Viewer tidak memegangnya.
 - Pesan commit dari website hanya berisi nama modul, tanpa nama orang.

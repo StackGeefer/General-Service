@@ -26,6 +26,7 @@
       Object.keys(o).forEach(function (k) { mem[k] = o[k]; });
       return tx('readwrite', function (s) { Object.keys(o).forEach(function (k) { s.put(o[k], k); }); });
     },
+    buang: function (ks) { ks.forEach(function (k) { delete mem[k]; }); return tx('readwrite', function (s) { ks.forEach(function (k) { s.delete(k); }); }).catch(function () {}); },
     load: function (k, def) { try { var v = localStorage.getItem('gs:' + k); return v ? JSON.parse(v) : def; } catch (e) { return def; } },
     save: function (k, v) { try { if (v == null) localStorage.removeItem('gs:' + k); else localStorage.setItem('gs:' + k, JSON.stringify(v)); } catch (e) { /* penyimpanan browser penuh / diblokir */ } }
   };
