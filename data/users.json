@@ -1,1 +1,11 @@
-[]
+[
+ {
+  "id": "0449f76ae52ec0ffe36158b898337549fa31c144ad32c755fc6325f95946e2ac",
+  "role": "owner",
+  "salt": "FYdTPRZuUJkbrEOcjFYm+Q==",
+  "it": 600000,
+  "dk": "z4ty0OyTgzBhAvaYuIlpSU3qxy90JbmHUPn67RDqn97spGfTzyydsk8UVws7/kpYVZ8fej/Th97ENoZM",
+  "nm": "GSK1.CQHos6EMqWvUsZzN0PlIsG0+9iAh974ytNbylTsibJfZuDcJZ4YvFQ+KIB8oQOLtZpgKiOim9NDEEoSyZHW/+F/BSOXpny6oOwfmCtA2hpA=",
+  "sk": "jG9DrZMi2z5jPNv/XJrJn3T/YPM1eZ9CaAM3ppa+vUzmYACzAJHxfvo36EPvIXhGugNlm54zuftmP6PW"
+ }
+]
