@@ -5,7 +5,7 @@
  * - Kunci data dibungkus untuk tiap pengguna memakai password-nya (PBKDF2-SHA256).
  *   Tanpa login yang benar, isi file di repo tidak bisa dibaca.
  * - File akun bisa diunduh siapa saja, jadi password bisa dicoba tanpa batas di luar website. Karena itu
- *   hitungannya dibuat berat (u.it = jumlah putaran, akun lama tanpa u.it memakai LAMA) dan password lemah ditolak.
+ *   hitungannya dibuat berat (u.it = jumlah putaran, akun lama tanpa u.it memakai LAMA) dan password lemah diberi catatan.
  * - Token GitHub dienkripsi dengan "kunci simpan" yang terpisah. Kunci ini hanya dibungkus untuk
  *   peran yang boleh menyimpan data. Viewer tidak memegangnya.
  */

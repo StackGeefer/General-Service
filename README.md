@@ -59,7 +59,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 ## Data dan keamanan
 
 - Semua isi `data/` terenkripsi (AES-256-GCM). Kuncinya dibungkus dengan password tiap pengguna.
-- `data/users.json` bisa diunduh siapa saja, jadi kekuatan password menentukan keamanan data. Password yang mudah ditebak ditolak (`Vault.lemah`), dan tombol **Buatkan** membuat password acak. Password baru dihitung dengan PBKDF2 600.000 putaran, sedangkan akun lama tetap 250.000 sampai password-nya diganti.
+- `data/users.json` bisa diunduh siapa saja, jadi kekuatan password menentukan keamanan data. Password yang mudah ditebak tetap diterima dan hanya diberi catatan kecil (`Vault.lemah`), sedangkan tombol **Buatkan** membuat password acak. Password baru dihitung dengan PBKDF2 600.000 putaran, sedangkan akun lama tetap 250.000 sampai password-nya diganti.
 - Kalau password Owner lupa dan tidak ada Co-Owner, datanya tidak bisa dibuka. Pindahkan isi `data/` ke `arsip/`, lalu isi `data/users.json` dengan `[]`, `data/index.json` dengan `[]`, dan `data/akses.json` dengan `{"ulang":"<waktu>"}`. Website menampilkan lagi halaman Buat akun Owner, dan datanya dimuat dari file cadangan.
 - Aturan CSP di `index.html` hanya mengizinkan kode dari website ini dan koneksi ke `api.github.com`. Jangan memakai skrip, font, atau `onclick` langsung di HTML. Library ada di `vendor/`, font di `assets/font/` (lisensi OFL).
 - Token GitHub hanya terbuka untuk peran Owner Utama, Co-Owner, dan Admin GS. Viewer tidak memegangnya.
@@ -76,7 +76,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Halaman tampil dari simpanan terenkripsi di browser, lalu memeriksa simpanan terbaru di GitHub. Selama halaman terbuka, simpanan orang lain diambil tiap menit tanpa mengganggu form yang sedang diisi.
 - Satu kali simpan = satu commit. Bila ada yang menyimpan lebih dulu, perubahan dijalankan ulang di atas data terbaru.
 - Token yang ditolak GitHub tidak menutup website. Data tetap bisa dilihat dari salinan yang tayang, dan muncul pemberitahuan untuk memasang token baru.
-- Tab yang lama terbuka diberi tahu bila ada versi baru.
+- Versi baru website dimuat ulang sendiri: diperiksa saat website dibuka, saat tab dibuka kembali, dan tiap menit. Ditunda selama ada isian yang diketik, tabel yang belum disimpan, atau jendela yang terbuka.
 
 ## Tampilan HP
 
