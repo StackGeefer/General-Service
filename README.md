@@ -66,7 +66,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Pesan commit dari website hanya berisi nama modul, tanpa nama orang.
 - Jangan pernah commit Excel, file cadangan, atau hasil `tools/satu-file.js` yang memuat data. Isinya tidak terenkripsi.
 - Pengaturan > Cadangan data mengunduh semua data dan memulihkannya. Sebelum dipulihkan, data yang sedang dipakai diunduh dulu sebagai pengaman.
-- Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan. Semuanya bisa ditampilkan lagi. Kecuali Rapat Tatap Muka, yang juga punya tombol **Hapus**.
+- Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan. Semuanya bisa ditampilkan lagi. Kecuali Rapat Tatap Muka dan request KRP yang sudah batal atau selesai, yang juga punya tombol **Hapus**.
 - Harga satuan, nilai kontrak, nomor kontrak, dan nama vendor hanya ada di `data/`. Jangan menulisnya di kode, contoh isian, pesan commit, atau PR.
 
 ## Isian dan pembaruan otomatis
