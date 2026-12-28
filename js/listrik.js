@@ -1,0 +1,78 @@
+/*
+ * Listrik dan AC: reservasi perbaikan dan pemasangan listrik serta AC, memakai mesin js/reservasi.js.
+ *  - reservasi-listrik-YYYY : lok = alamat rumah dinas atau nama kantor, b[].i = unit AC (data ac)
+ * Reservasinya ikut tampil di Daftar RDP lewat G.mod.listrik.kerja(). Request lama sebelum menu ini ada di kerja-YYYY (js/rdp.js).
+ */
+(function (root) {
+  'use strict';
+  var G = root.GS, esc = G.esc, S = { bln: '' };
+  // Pekerjaan rutin tidak mengubah kondisi unit AC. Selain itu, unitnya Rusak sampai pekerjaannya selesai
+  var RUTIN = /^(cuci|servis|service|pasang|bongkar|pindah|relokasi|cek|periksa|tes)/i;
+
+  function rdp() { return G.mod.rdp; }
+  function tempat() { return G.uniq(rdp().rumah().map(function (h) { return h.alamat; }).concat(rdp().acAktif().filter(function (a) { return !a.rdp; }).map(function (a) { return a.lokasi; }))); }
+  function unit(x) { return x.i ? rdp().unitAc(x.i) : null; }
+  function unitTxt(x) { var a = unit(x); return a ? rdp().acNama(a) : ''; }
+  // Pilihan unit AC di lokasi yang sedang diisi
+  function pilihUnit(v) {
+    var f = R.form() || {}, l = rdp().acDi(f.lok || ''), a = v && rdp().unitAc(v); if (a && !l.some(function (u) { return u.id === v; })) l = l.concat([a]);
+    return [['', l.length ? 'Unit AC…' : 'Unit belum tercatat']].concat(l.map(function (u) { return [u.id, rdp().acNama(u) + ' · ' + u.kondisi]; }));
+  }
+  // Kontrak yang berlaku di bulan itu menurut jenis pekerjaannya, untuk nama perusahaan di PDF
+  function kontrak(jns, bln) {
+    var l = (DB.peek('kontrak') || []).filter(function (k) { return (jns === 'ac' ? /\bAC\b/i : /listrik/i).test(k.nama); });
+    return (l.filter(function (k) { return (k.mulai || '').slice(0, 7) <= bln && (k.akhir || '9999').slice(0, 7) >= bln; })[0] || l[0] || {}).id || '';
+  }
+  function atur(bln, jns) { bln = bln || S.bln || G.today().slice(0, 7); return { k: jns ? kontrak(jns, bln) : '', ttd: G.atur('layanan', bln).ttd }; }
+  function berubah(r) {
+    return r.jns !== 'ac' ? [] : G.uniq((r.b || []).filter(function (x) { return x.i && !RUTIN.test(x.n) && (r.status === 'Terjadwal' || (r.status === 'Selesai' && x.r > 0)); }).map(function (x) { return x.i; })).map(function (id) { return [id, r.status === 'Selesai' ? 'Baik' : 'Rusak']; }).filter(function (z) { var a = rdp().unitAc(z[0]); return a && (z[1] === 'Baik' ? a.kondisi !== 'Baik' : a.kondisi === 'Baik'); });
+  }
+  function jenis(o, saran, unitK) {
+    return Object.assign({ tambah: 'Tambah pekerjaan', barisT: 'Pekerjaan dan material', lok: 'Lokasi', lokPh: 'Ketik alamat rumah dinas atau nama kantor', lokWajib: true, saranLok: tempat, jam: true, prio: true, pic: 'Pelaksana', pdf: function (r, d) { return R.perintah(r, d); },
+      kolom: [{ k: 'n', t: 'Pekerjaan', w: unitK ? 6 : 3, hp: 6, wajib: true, saran: saran }].concat(unitK || [], [{ k: 'q', t: 'Jumlah', w: 1, hp: 2, num: true }, { k: 's', t: 'Satuan', w: 2, hp: 3, saran: ['Unit', 'Titik', 'Meter', 'Set', 'Buah'] }]) }, o);
+  }
+  var R = G.rsv.daftar({
+    id: 'listrik', nama: 'Listrik dan AC', ket: 'Reservasi perbaikan dan pemasangan listrik serta AC', data: ['rdp', 'ac'], perlu: ['rdp', 'ac'], area: [], atur: atur, tanpaSpk: true,
+    jenis: [
+      jenis({ k: 'listrik', t: 'Listrik', kepala: function () { return 'Pekerjaan listrik'; }, baru: { q: 1, s: 'Titik' } }, ['Perbaikan lampu', 'Ganti lampu', 'Perbaikan stop kontak', 'Pasang stop kontak', 'Perbaikan saklar', 'Perbaikan MCB', 'Perbaikan instalasi', 'Pasang instalasi baru', 'Listrik padam']),
+      jenis({ k: 'ac', t: 'AC', kepala: function () { return 'Pekerjaan AC'; }, baru: { q: 1, s: 'Unit' }, ukuran: function (x) { var a = unit(x); return a ? '(' + unitTxt(x) + ')' : ''; }, txt: function (x, q) { return x.n + (unit(x) ? ' (' + unitTxt(x) + ')' : '') + ', ' + G.nf(q) + ' ' + (x.s || ''); },
+        // Unit dari lokasi sebelumnya dilepas saat lokasinya diganti
+        lokUbah: function (f) { var l = rdp().acDi(f.lok); f.b.forEach(function (x) { if (x.i && !l.some(function (u) { return u.id === x.i; })) x.i = ''; }); } },
+        ['Cuci AC', 'AC tidak dingin', 'AC mati', 'AC menetes', 'Isi freon', 'Perbaikan AC', 'Pasang AC baru', 'Bongkar AC', 'Pindah AC'], [{ k: 'i', t: 'Unit AC', w: 3, hp: 6, o: pilihUnit }])
+    ],
+    lokasi: function () { return []; },
+    info: function (f) {
+      var h = rdp().rumah().filter(function (z) { return z.alamat === f.lok; })[0], l = f.lok ? rdp().acDi(f.lok) : [], a = [], n = berubah(Object.assign({ status: 'Terjadwal' }, f)).length;
+      if (h) a.push(h.nama ? 'Penghuni ' + h.nama + (h.status ? ', ' + h.status : '') : 'Rumah ini tercatat kosong');
+      if (f.jns === 'ac' && f.lok) a.push(l.length ? l.length + ' AC tercatat di lokasi ini' : 'Belum ada AC tercatat di lokasi ini');
+      if (n) a.push(n + ' unit ditandai Rusak sampai pekerjaannya selesai');
+      return a.length ? '<div class="note">' + a.map(function (s) { return esc(s) + '.'; }).join(' ') + '</div>' : '';
+    },
+    ikut: function (r) { var u = berubah(r); return u.length ? { ac: function (l) { return u.reduce(function (a, z) { return rdp().ubahKondisiAc(z[0], z[1])(a); }, l); } } : {}; },
+    riwayat: async function () {
+      await rdp().muatKerja(); var j = R.saringan().jns, l = lama().filter(function (k) { return k.tgl.slice(0, 7) === S.bln && (!j || (j === 'ac' ? 'AC' : 'Listrik') === k.jenis); }).sort(function (a, b) { return b.tgl.localeCompare(a.tgl); });
+      return { ket: '', tab: '<span class="spacer"></span>' + R.tombol(S.bln), isi: R.riwayat(S.bln) + (l.length ? '<h4 class="section-title" style="margin:18px 0 10px">Catatan lama ' + G.monthName(S.bln) + ' (' + l.length + ')</h4>' + G.table(['Tanggal', 'Jenis', 'Lokasi', 'Pekerjaan', 'Pelaksana', 'Status'], l.map(function (k) {
+        return { act: G.canEdit() ? 'rdp.kEdit' : '', id: k.id, cls: G.canEdit() ? 'clickable' : '', c: ['<b class="nowrap">' + esc(G.fmtShort(k.tgl)) + '</b>', esc(k.jenis), '<b>' + esc(k.lokasi) + '</b>', esc(k.keluhan), esc(k.pelaksana) || G.nol, G.badge(k.status, { Selesai: 'ok', Batal: 'bad' }[k.status] || 'warn')] };
+      })) : '') };
+    }
+  });
+  G.rsv.bulan(S, 'listrik');
+  function lama() { return rdp().kerja().filter(function (k) { return k.jenis === 'AC' || k.jenis === 'Listrik'; }); }
+
+  G.mod.listrik = {
+    bln: function (el) { S.bln = el.getAttribute('data-v'); G.render(); },
+    muat: function () { return R.muat(); }, lama: lama,
+    // Reservasi dalam bentuk request perbaikan, untuk Daftar RDP
+    kerja: function () {
+      var by = {}, l = R.semua(); if (l.length) rdp().rumah().forEach(function (h) { by[h.alamat] = h.id; });
+      return l.map(function (r) { var s = r.sls || {}; return { id: r.id, rsv: true, jenis: r.jns === 'ac' ? 'AC' : 'Listrik', tgl: r.tgl, prio: r.prio ? 'Mendesak' : 'Biasa', lokasi: r.lok, rdp: by[r.lok] || '', ac: '', acs: r.b.map(function (x) { return x.i; }).filter(Boolean), keluhan: R.rinci(r).join('; '), pelapor: r.user, hp: r.hp, pelaksana: r.pic || '', status: r.status === 'Terjadwal' ? 'Baru' : r.status, tindakan: s.ket || '', selesai: r.status === 'Selesai' ? s.tgl : '' }; });
+    },
+    // Dari Daftar RDP: lokasi, unit, dan penghuninya langsung terisi
+    mulai: function (j, h, a) {
+      var o = { jns: j === 'AC' ? 'ac' : 'listrik', lok: h ? h.alamat : a ? a.lokasi : '' }, p = h && h.nama ? rdp().penghuni(h) : null;
+      if (p && p.pasti) { o.fungsi = p.p.fungsi; o.user = p.p.nama; } else if (h && h.nama) { o.user = h.nama; o.manual = true; if (G.fungsiList([]).indexOf(h.fungsi) >= 0) o.fungsi = h.fungsi; }
+      if (j === 'AC') o.b = [{ i: a ? a.id : '', n: '', lk: '', uk: '', q: 1, s: 'Unit', h: '' }];
+      return R.mulai(o);
+    }
+  };
+})(typeof self !== 'undefined' ? self : this);

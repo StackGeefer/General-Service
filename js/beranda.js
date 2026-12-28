@@ -30,7 +30,7 @@
     // Layanan yang ada pekerjaannya punya bagian sendiri. Yang lain cukup tombol untuk membuat reservasi
     return bagian('Kendaraan KRP', k, (n ? G.btn(cp, 'beranda.copyKrp', { cls: 'sm success', v: t }) : '') + tambah(dua('Request baru', '+ Baru'), '#/krp', 'primary'), 'Belum ada request kendaraan ' + nm + '.') + bagian('Rapat', r, tambah(dua('Reservasi baru', '+ Baru'), '#/rapat', 'primary'), 'Belum ada rapat ' + nm + '.') +
       ada.map(function (c) { return bagian(c.nama, c.hari(t).map(function (x) { return dKerja(c, x); }), G.btn(cp, 'rsv.copyDari', { cls: 'sm success', v: c.id + '|' + t }) + tambah(dua('Reservasi baru', '+ Baru'), '#/' + c.id, 'primary')); }).join('') +
-      (tdk.length ? bagian(ada.length ? 'Layanan lain' : 'Pekerjaan', [], tdk.map(function (c) { return tambah(esc(c.nama), '#/' + c.id); }).join(''), 'Belum ada ' + (ada.length ? 'reservasi ' + tdk.map(function (c) { return c.nama; }).join(' dan ') : 'pekerjaan layanan, cleaning, atau babat') + ' ' + nm + '.') : '');
+      (tdk.length ? bagian(ada.length ? 'Layanan lain' : 'Pekerjaan', [], tdk.map(function (c) { return tambah(esc(c.nama), '#/' + c.id); }).join(''), 'Belum ada ' + (ada.length ? 'reservasi ' + tdk.map(function (c) { return c.nama; }).join(' dan ') : 'reservasi ' + tdk.map(function (c) { return c.nama; }).join(' atau ')) + ' ' + nm + '.') : '');
   }
   function depan(l) {
     var a = G.addDays(G.today(), 1), z = G.addDays(a, 6), o = G.mod.krp.nanti(a, z).map(dKrp), tgl = '', n = 0;
@@ -52,6 +52,7 @@
     s = G.mod.krp.terdampak(); s.slice(0, 3).forEach(function (z) { x('KRP ' + kapan(z.r.tgl) + ' pukul ' + jam(z.r.jam) + ' perlu disesuaikan', z.t.join('. ') + '. ' + gab([z.r.sebut, z.r.rute]), ed ? z.bisa ? G.btn('Sesuaikan', 'krp.sesuaikan', { cls: 'sm primary', id: z.r.id }) : G.btn('Ganti', 'krp.ubahData', { cls: 'sm primary', id: z.r.id }) : ''); });
     if (s.length > 3) x(s.length - 3 + ' request KRP lain perlu disesuaikan', 'Kendaraan atau drivernya berubah sesudah request disimpan', G.btn('Lihat', 'krp.keHari', { cls: 'sm', v: s[3].r.tgl }));
     gawat.forEach(function (z) { x('Perbaikan ' + z.jenis + ' mendesak', gab([z.lokasi, z.keluhan]), lihat('rdp.keKerja', tab(z.jenis)), 'bad'); });
+    l.forEach(function (c) { c.gawat().slice(0, 3).forEach(function (z) { x(c.kepala(z) + ' mendesak', gab([z.lok, c.rinci(z).join('; ')]), G.btn('Buka', 'rsv.bukaDari', { cls: 'sm', id: z.id, v: c.id }), 'bad'); }); });
     if (k.length) x(k.length + ' request KRP sudah lewat', 'Masih Terjadwal. Tandai selesai supaya rekapnya benar.', lihat('krp.lihatLewat') + (ed ? G.btn('Tandai selesai', 'krp.selesaiLewat', { cls: 'sm primary' }) : ''));
     if (r.length) x(r.length + ' rapat sudah lewat', 'Masih Diajukan. ' + r.slice(0, 2).map(function (z) { return z.judul; }).join(', ') + (r.length > 2 ? ', dan lainnya' : ''), lihat('rapat.lihatLewat') + (ed ? G.btn('Tandai selesai', 'rapat.selesaiLewat', { cls: 'sm primary' }) : ''));
     l.forEach(function (c) { var z = c.lewat(); if (z.length) x(z.length + ' reservasi ' + c.nama + ' lewat jadwal', 'Paling lama ' + c.kepala(z[0]) + ', ' + G.fmtShort(z[0].tgl), lihat('rsv.lihatDari', c.id + '|lewat')); });
@@ -75,7 +76,7 @@
   function ringkas(l) {
     var b = G.today().slice(0, 7), p = G.blnTambah(b, -1), a;
     function jml(z) { return [b, p].map(function (m) { return z.filter(function (r) { return r.status !== 'Batal' && (r.tgl || '').slice(0, 7) === m; }).length; }); }
-    a = [['Perjalanan KRP', jml(G.mod.krp.nanti(p + '-01', b + '-31')), '#/krp-riwayat'], ['Rapat', jml(G.mod.rapat.semua()), '#/rapat-riwayat']].concat(l.map(function (c) { return [c.nama, jml(c.semua()), '#/pelayanan-riwayat/' + c.id]; }), [['Perbaikan AC, listrik, sipil', jml(G.mod.rdp.kerja()), '#/rdp']]);
+    a = [['Perjalanan KRP', jml(G.mod.krp.nanti(p + '-01', b + '-31')), '#/krp-riwayat'], ['Rapat', jml(G.mod.rapat.semua()), '#/pelayanan-riwayat/rapat']].concat(l.map(function (c) { return [c.nama, jml(c.semua().concat(c.id === 'listrik' ? G.mod.listrik.lama() : [])), '#/pelayanan-riwayat/' + c.id]; }), [['Perbaikan sipil', jml(G.mod.rdp.kerja().filter(function (k) { return k.jenis === 'Sipil'; })), '#/rdp']]);
     return '<div class="card card-pad ber-r"><h4 class="section-title">Ringkasan</h4><table class="banding"><thead><tr><th>Kegiatan</th><th>' + esc(G.monthName(b).split(' ')[0]) + '</th><th>' + esc(G.monthName(p).split(' ')[0]) + '</th></tr></thead><tbody>' + a.map(function (x) { return '<tr><th scope="row"><a href="' + x[2] + '">' + esc(x[0]) + '</a></th><td>' + G.nf(x[1][0]) + '</td><td>' + G.nf(x[1][1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
 

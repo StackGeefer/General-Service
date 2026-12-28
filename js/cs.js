@@ -56,7 +56,7 @@
   function barang(id) { return brg().filter(function (y) { return y.id === id; })[0] || {}; }
   function opsi(cur) { var ak = brg().filter(function (y) { return y.aktif !== false || y.id === cur; }); return [['', 'Pilih barang…']].concat(G.uniq(ak.map(function (y) { return y.k; })).map(function (k) { return { g: k, o: ak.filter(function (y) { return y.k === k; }).map(function (y) { return [y.id, y.n]; }) }; })); }
   var R = G.rsv.daftar({
-    id: 'cs', nama: 'Cleaning Service', ket: 'Reservasi pekerjaan kebersihan serta permintaan alat dan bahan', data: ['cs-area', 'cs-barang'], area: KL, atur: atur,
+    id: 'cs', fitur: 'bersih', nama: 'Cleaning Service', ket: 'Reservasi pekerjaan kebersihan serta permintaan alat dan bahan', data: ['cs-area', 'cs-barang'], area: KL, atur: atur,
     jenis: [
       { k: 'kerja', t: 'Pekerjaan kebersihan', judul: 'Pekerjaan', contoh: 'Pembersihan parit', saranJudul: ['General housekeeping', 'Pembersihan area', 'Pembersihan drainase', 'Pembersihan parit', 'Pembersihan kolam', 'Penyemprotan area', 'Sapu daun dan halaman', 'Pembersihan toilet', 'Pembersihan kaca', 'Poles lantai', 'Cuci karpet', 'Persiapan ruang rapat'],
         lokasi: true, lokT: 'Area', cariPh: 'Cari kantor, SP, atau area lain…', area: KL.map(function (k) { return k[0]; }), lok: 'Rincian lokasi', lokPh: 'Mis. ruang rapat lantai 2', jam: true, zona: true, pic: 'Petugas', foto: true, pdf: function (r, d) { return R.perintah(r, d); } },

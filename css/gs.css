@@ -42,6 +42,8 @@ tr.redup td, tr.redup td b { color: var(--muted); }
 .fas .cekbox { padding: 4px 0; border-bottom: 1px solid var(--line-2); }
 .fas .cekbox b { font-size: 13px; white-space: nowrap; }
 .fas { margin-bottom: 12px; }
+.luar { margin: 16px 0 12px; }
+.luar-row { display: grid; grid-template-columns: minmax(0, 3fr) 70px 90px minmax(0, 2fr) 40px; gap: 8px; margin-bottom: 8px; align-items: center; }
 .fas h5 { margin: 12px 0 2px; font-size: 13px; }
 .cekrow { display: flex; flex-wrap: wrap; gap: 4px 18px; min-height: 38px; align-items: center; }
 .ket { margin: -4px 0 12px; }
@@ -368,6 +370,10 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
   .item-row.mn { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .item-row.mn [data-k="ke"] { grid-column: 1 / -1; }
   .dua { grid-template-columns: 1fr; }
+  .luar-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 40px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+  .luar-row [data-l="n"] { grid-column: 1 / -1; }
+  .luar-row [data-l="ket"] { grid-column: 1 / 3; }
+  .luar-row .icon-btn { grid-column: 3; grid-row: 3; }
   .baris { grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
   .baris > [data-k] { grid-column: span var(--hp); }
   .baris .icon-btn { grid-column: 6; justify-self: end; }
