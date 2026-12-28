@@ -137,17 +137,27 @@
       '<div class="fleet-actions"><button class="btn primary" type="submit">' + (K.edit ? 'Simpan perubahan' : 'Simpan request') + '</button>' + (K.edit ? G.btn('Batal ubah', 'krp.batalUbah') : G.btn('Kosongkan', 'krp.kosong', { cls: 'ghost' })) + '</div></div></form>';
   }
   function hBasi(r) { var z = basi(r); return z.t.length ? '<div class="note warn kepala"><span>' + esc(z.t.join('. ')) + '.</span>' + (z.bisa && G.canEdit() ? G.btn('Sesuaikan', 'krp.sesuaikan', { cls: 'sm', id: r.id }) : '') + '</div>' : ''; }
+  // Kartu di samping form: request hari ini dan besok sekaligus. Dengan panah, tanggal lain dibuka satu per satu
+  function besok() { return G.addDays(G.today(), 1); }
+  function dekat() { return K.hari === G.today() || K.hari === besok(); }
   function kartuHari() {
-    var t = K.hari, l = daftar(t), hariIni = t === G.today(), j = jalan(t);
-    return '<div class="card card-pad" id="krpHari"><div class="harih"><button type="button" class="icon-btn" data-act="krp.geser" data-v="-1" aria-label="Hari sebelumnya">‹</button><div class="harit"><b>' + (hariIni ? 'Hari ini' : esc(G.fmtHari(t).split(',')[0])) + '</b><span class="muted">' + esc(G.fmtDate(t)) + '</span></div><button type="button" class="icon-btn" data-act="krp.geser" data-v="1" aria-label="Hari berikutnya">›</button></div>' +
-      (l.length ? G.btn('Copy ' + (hariIni ? 'Hari Ini' : G.fmtShort(t)) + ' (' + l.length + ')', 'krp.copyHari', { cls: 'success full' }) + '<div class="krp-list">' + l.map(function (r, i) {
+    var t = G.today(), b = besok(), dua = dekat();
+    function salin(h, l) { var n = daftar(h).length; return G.btn(l + ' (' + n + ')', 'krp.copyHari', { cls: 'success', v: h, dis: !n }); }
+    return '<div class="card card-pad" id="krpHari"><div class="salin2">' + salin(t, 'Copy Hari Ini') + salin(b, 'Copy Besok') + '</div><div class="harih"><button type="button" class="icon-btn" data-act="krp.geser" data-v="-1" aria-label="' + (dua ? 'Kemarin' : 'Hari sebelumnya') + '">‹</button><div class="harit"><b>' + (dua ? 'Hari ini dan besok' : esc(G.fmtHari(K.hari).split(',')[0])) + '</b><span class="muted">' + (dua ? esc(G.fmtShort(t) + ' dan ' + G.fmtShort(b)) : esc(G.fmtDate(K.hari))) + '</span></div><button type="button" class="icon-btn" data-act="krp.geser" data-v="1" aria-label="' + (dua ? 'Lusa' : 'Hari berikutnya') + '">›</button></div>' +
+      (dua ? hHari(t, 'Hari ini') + hHari(b, 'Besok') : hHari(K.hari, '')) + '</div>';
+  }
+  // Request satu tanggal. nama = 'Hari ini' atau 'Besok', kosong untuk tanggal lain
+  function hHari(t, nama) {
+    var l = daftar(t), j = nama === 'Besok' ? [] : jalan(t);
+    return '<section class="krp-hari">' + (nama ? '<h4 class="section-title">' + nama + ', ' + esc(G.fmtHari(t)) + (l.length ? ' (' + l.length + ')' : '') + '</h4>' : l.length ? G.btn('Copy ' + G.fmtShort(t) + ' (' + l.length + ')', 'krp.copyHari', { cls: 'full', v: t }) : '') +
+      (l.length ? '<div class="krp-list">' + l.map(function (r, i) {
         return '<div class="krp-it"><pre>' + esc(blok(r, i + 1)) + '</pre><div class="krp-meta small muted">' + esc([r.fungsi, r.user, r.keperluan, r.pax ? r.pax + ' orang' : '', r.status === 'Selesai' ? 'Selesai' : ''].filter(Boolean).join(' · ')) + '</div>' + hBasi(r) + '<div class="fleet-acts">' +
           G.btn('Copy', 'krp.copy', { cls: 'sm', id: r.id }) + (G.canEdit() ? G.btn('Ubah', 'krp.ubahData', { cls: 'sm', id: r.id }) + G.btn('Pakai lagi', 'krp.salin', { cls: 'sm', id: r.id, title: 'Buat request baru dengan isi yang sama' }) + G.btn('Batalkan', 'krp.batal', { cls: 'sm danger', id: r.id }) : '') + '</div></div>';
-      }).join('') + '</div>' : '<p class="muted center" style="margin:28px 0">Belum ada request untuk tanggal ini.</p>') +
-      (j.length ? '<div class="krp-jalan"><h4 class="section-title">Masih dipakai dari hari sebelumnya (' + j.length + ')</h4><ul class="lst">' + j.map(function (r) { return '<li><span><b>' + esc(r.unit || r.nopol || 'Kendaraan belum ditentukan') + '</b><small class="muted">' + esc([r.sebut, r.rute, r.driver].filter(Boolean).join(' · ')) + '</small></span><span class="small muted">sampai ' + esc(tglPdk(akhir(r))) + (G.canEdit() ? G.btn('Sudah kembali', 'krp.selesai', { cls: 'sm', id: r.id }) : '') + '</span></li>'; }).join('') + '</ul></div>' : '') + '</div>';
+      }).join('') + '</div>' : nama ? '<p class="muted small" style="margin:0">Belum ada request ' + nama.toLowerCase() + '.</p>' : '<p class="muted center" style="margin:28px 0">Belum ada request untuk tanggal ini.</p>') +
+      (j.length ? '<div class="krp-jalan"><h4 class="section-title">Masih dipakai dari hari sebelumnya (' + j.length + ')</h4><ul class="lst">' + j.map(function (r) { return '<li><span><b>' + esc(r.unit || r.nopol || 'Kendaraan belum ditentukan') + '</b><small class="muted">' + esc([r.sebut, r.rute, r.driver].filter(Boolean).join(' · ')) + '</small></span><span class="small muted">sampai ' + esc(tglPdk(akhir(r))) + (G.canEdit() ? G.btn('Sudah kembali', 'krp.selesai', { cls: 'sm', id: r.id }) : '') + '</span></li>'; }).join('') + '</ul></div>' : '') + '</section>';
   }
-  // Bulan sebelumnya ikut dimuat, karena kendaraannya bisa berangkat di akhir bulan lalu
-  function muat(t) { return Promise.all([bln0(t), bln(t)].map(function (n) { return DB.get(n); })); }
+  // Bulan sebelumnya ikut dimuat, karena kendaraannya bisa berangkat di akhir bulan lalu. Besok bisa sudah bulan baru
+  function muat(t) { return Promise.all(G.uniq([bln0(t), bln(t), bln(G.today()), bln(besok())]).map(function (n) { return DB.get(n); })); }
   async function view(v) {
     K.hari = K.hari || G.today(); K.f = K.f || baru();
     await Promise.all([muatDekat(), muat(K.hari), muatF()]);
@@ -332,8 +342,8 @@
     driver: function (el) { var f = bacaForm(); f.driver = el.value; f.hp = (driver(f.driver) || {}).hp || ''; segarForm(); },
     kosong: function () { K.f = baru(); segarForm(); },
     batalUbah: function () { K.edit = null; K.f = baru(); segarForm(); },
-    geser: async function (el) { K.hari = G.addDays(K.hari, +el.getAttribute('data-v')); await muat(K.hari); if (!K.edit && K.f && !K.f.user && !K.f.tujuan) { K.f.tgl = K.hari; segarForm(); } segarHari(); },
-    copyHari: function () { return G.copy(teks(K.hari), 'Daftar ' + G.fmtDate(K.hari) + ' tersalin'); },
+    geser: async function (el) { var n = +el.getAttribute('data-v'); K.hari = G.addDays(dekat() ? (n > 0 ? besok() : G.today()) : K.hari, n); await muat(K.hari); if (!K.edit && K.f && !K.f.user && !K.f.tujuan) { K.f.tgl = K.hari; segarForm(); } segarHari(); },
+    copyHari: function (el) { var t = el.getAttribute('data-v'); return G.copy(teks(t), 'Daftar ' + G.fmtDate(t) + ' tersalin'); },
     copy: function (el) { var r = cari(el.getAttribute('data-id')); if (r) { var i = daftar(r.tgl).map(function (x) { return x.id; }).indexOf(r.id); return G.copy('Tgl ' + G.dmy(r.tgl) + '\n\n' + blok(r, i < 0 ? 1 : i + 1), 'Request tersalin'); } },
     ubahData: async function (el) {
       var r = cari(el.getAttribute('data-id')); if (!r || !(await G.bolehTimpa('krp'))) return;
