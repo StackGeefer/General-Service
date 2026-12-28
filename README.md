@@ -7,7 +7,7 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | Menu | Isi |
 | --- | --- |
 | Beranda | Jadwal hari ini dan besok, yang perlu ditindaklanjuti, 7 hari ke depan, ringkasan bulan ini dan bulan lalu, serta pengingat keamanan data untuk Owner |
-| Kendaraan KRP | Request per tanggal atau lebih dari sehari, tombol **Copy Hari Ini**, peringatan unit rusak, bentrok, dan SIM habis |
+| Kendaraan KRP | Request per tanggal atau lebih dari sehari, tombol **Copy Hari Ini** dan **Copy Besok** beserta daftarnya, peringatan unit rusak, bentrok, dan SIM habis |
 | Riwayat KRP | Daftar dan rekap per bulan atau setahun menurut fungsi, tujuan, kendaraan, dan driver, lengkap ke Excel |
 | Data Kendaraan | Kondisi unit, mobil pengganti, dan driver. **Perbarui dari Excel** membaca file kondisi kendaraan dari vendor dan data driver My Trucking. Request mendatang yang kendaraan atau drivernya berubah ditandai di Beranda dan bisa disesuaikan |
 | Layanan Service | Reservasi pantry, event, LPG rumah dinas, perlengkapan, kirim surat, karangan bunga, mess, dan mobilisasi |

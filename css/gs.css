@@ -71,6 +71,9 @@ tr.redup td, tr.redup td b { color: var(--muted); }
 .harih .icon-btn { font-size: 24px; line-height: 1; width: 40px; height: 40px; border: 1px solid var(--line); }
 .harit { flex: 1; text-align: center; display: flex; flex-direction: column; }
 .harit b { font-size: 16px; }
+.salin2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+.salin2 .btn { height: 46px; padding: 0 8px; font-size: 15px; }
+.krp-hari + .krp-hari { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .krp-list { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
 .krp-it { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .krp-it pre { margin: 0; font: 500 13.5px/1.5 'Plus Jakarta Sans', system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
