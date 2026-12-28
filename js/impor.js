@@ -60,7 +60,7 @@
   }
 
   // ---------- Data Pekerja ----------
-  var KP = { nama: /^nama( pekerja| karyawan| lengkap)?$/i, fungsi: /^fungsi$/i, jabatan: /^jabatan$/i, posisi: /^posisi$/i, level: /^level/i }, NMK = { fungsi: 'Fungsi', jabatan: 'Jabatan', posisi: 'Posisi', level: 'Level' };
+  var KP = { nama: /^nama( pekerja| karyawan| lengkap)?$/i, fungsi: /^fungsi$/i, jabatan: /^jabatan$/i, posisi: /^posisi$/i, level: /^level/i, prl: /^prl/i }, NMK = { fungsi: 'Fungsi', jabatan: 'Jabatan', posisi: 'Posisi', level: 'Level', prl: 'PRL' };
   function sama(p, q) { return !beda(p.nama, q.nama) && p.fungsi === q.fungsi && (p.jabatan || '') === (q.jabatan || ''); }
   function rapiPekerja(a) {
     return a.reduce(function (l, p) {
@@ -73,7 +73,7 @@
     var o = { baru: [], ubah: [], tidak: [] }, z = pasangkan(l, kini, [sama, function (x, p) { return !beda(x.nama, p.nama) && x.fungsi === p.fungsi; }, function (x, p) { return !beda(x.nama, p.nama); }]);
     l.forEach(function (x, i) {
       var p = z.pas[i], b = {}, t = []; if (!p) return o.baru.push(x);
-      ['fungsi', 'jabatan', 'level', 'posisi'].forEach(function (k) { var v = x[k]; if (v === undefined || v === (p[k] || '') || (!v && !(k === 'posisi' && t.length))) return; b[k] = v; t.push(jadi(NMK[k], p[k], v)); });
+      ['fungsi', 'jabatan', 'level', 'prl', 'posisi'].forEach(function (k) { var v = x[k]; if (v === undefined || v === (p[k] || '') || (!v && !(k === 'posisi' && t.length))) return; b[k] = v; t.push(jadi(NMK[k], p[k], v)); });
       if (p.aktif === false) t.push('Aktif lagi'); if (t.length) o.ubah.push({ id: p.id, nama: p.nama, b: b, t: t, s: p.sebut });
     });
     o.tidak = z.sisa; return o;

@@ -29,7 +29,7 @@
   function txtBlanko(r) { return r.blanko.map(function (b) { return namaBlanko(b) + ' ' + G.nf(b.q) + ' ' + b.s; }).join(', '); }
 
   // ---------- Konversi harga riil ke paket kontrak ----------
-  // Harga maksimal yang berlaku di bulan rapatnya. b kosong = bulan ini
+  // Harga tetap per paket yang berlaku di bulan rapatnya. b kosong = bulan ini
   function pagu(k, b) { return +(G.atur('rapat', b).pagu || {})[k] || 0; }
   function bulan(r) { return (r.tgl || '').slice(0, 7); }
   /*
@@ -60,8 +60,8 @@
     return { d: d, ringan: d >= 3 && !siang, utama: d >= 7 || siang };
   }
   // Pilihan konversi untuk seluruh pesanan. auto = mengikuti jatah di atas
-  var KONV = [['auto', 'Otomatis dari jam rapat'], ['snack', 'Snack (Snack Box)'], ['makan', 'Makan siang (Paket Makan Box)'], ['pras', 'Makan siang (Prasmanan)'], ['menu', 'Campuran, menurut jenis pesanan']];
-  var KE = { snack: 'Snack Box', makan: 'Paket Makan Box', pras: 'Paket Makan Prasmanan' };
+  var KONV = [['auto', 'Otomatis dari jam rapat'], ['snack', 'Snack (Snack Box)'], ['makan', 'Makan siang (Paket Makan Box)'], ['pras', 'Makan siang (Prasmanan)'], ['buah', 'Paket Buah - Porsi Regular'], ['vip', 'Paket Buah - Porsi VIP'], ['menu', 'Campuran, menurut jenis pesanan']];
+  var KE = { snack: 'Snack Box', makan: 'Paket Makan Box', pras: 'Paket Makan Prasmanan', buah: 'Paket Buah - Porsi Regular', vip: 'Paket Buah - Porsi VIP' };
   // Cara konversi yang berlaku. Reservasi lama tidak punya konv, jadi tetap menurut jenis pesanannya. '' = jam belum diisi
   function cara(f) { if (!f || !f.konv) return 'menu'; if (f.konv !== 'auto') return f.konv; var j = jatah(f); return !j.d ? '' : j.utama ? 'makan' : j.ringan ? 'snack' : 'menu'; }
   function paketMenu(x) { var m = menuOf(x.n); return m ? m.ke || '' : x.g === 'Perlengkapan' ? '' : 'Snack Box'; }
@@ -72,42 +72,82 @@
     return x.ke != null ? x.ke : paketMenu(x);
   }
   /*
-   * Harga per paket tidak boleh melewati harga maksimal kontrak (p), dan nilai totalnya tetap sama dengan pesanan riil ditambah fee.
-   *  - Harga satuan di atas p : satu porsi dipecah. Bakso 36.000 -> 2 Snack Box @18.000.
-   *  - Snack murah            : beberapa buah masuk satu box selama belum melewati p. 40 roti @5.000 -> 10 box @20.000.
-   *  - Snack ke Paket Makan   : sama, beberapa buah masuk satu paket. Makanan utama tetap satu porsi satu paket.
-   *  - Lewat p karena fee     : dihitung dari nilai total, supaya 25 kotak tidak langsung menjadi 50 paket.
-   *  - Buah                   : dihitung dari nilai total, karena satu piring dimakan bersama.
-   *  - Selain itu             : satu porsi = satu paket.
+   * Harga paket tetap menurut kontrak, jadi yang dihitung hanya jumlah paketnya:
+   *   nilai  = harga riil x jumlah, ditambah fee
+   *   jumlah = nilai semua pesanan di paket itu dibagi harga paket, dibulatkan ke atas
+   * Nilai Blanko tidak pernah kurang dari nilai pesanan. Selisihnya ditampilkan sebagai "Lebih".
    */
   function hitung(x, b, c, fee) {
-    var k = paketOf(x, c), p = pagu(k, b), h = Math.round(x.h * (100 + (fee || 0))) / 100, v = x.q * h, isi;
+    var k = paketOf(x, c);
     if (!k) return { k: '', st: 'tidak' };
     if (!(x.h > 0)) return { k: k, st: 'harga' };
-    if (!p) return { k: k, st: 'pagu' };
-    isi = k === 'Snack Box' || (KE[c] && !/Makan/.test(paketMenu(x)) && x.h <= pagu('Snack Box', b)) ? Math.max(1, Math.floor(p / h)) : 1;
-    return { k: k, st: 'ok', v: v, q: Math.ceil(/^Paket Buah/.test(k) || (KE[c] && /^Paket Buah/.test(paketMenu(x))) || (h > p && x.h <= p) ? v / p : h > p ? x.q * Math.ceil(h / p) : x.q / isi) };
+    if (!pagu(k, b)) return { k: k, st: 'pagu' };
+    return { k: k, st: 'ok', v: Math.round(x.q * x.h * (100 + (fee || 0))) / 100 };
   }
-  // blanko: jumlah per paket + waktu; rinci: hasil tiap pesanan; nilai: total rupiah per paket. f = reservasinya, untuk jam dan cara konversi
+  // 1e-6: supaya hasil bagi yang pas tidak bertambah satu paket karena pembulatan komputer
+  function naik(n) { return Math.ceil(n - 1e-6); }
+  // blanko: jumlah per paket + waktu; rinci: hasil tiap pesanan; total: nilai semua pesanan yang dikonversi. f = reservasinya, untuk jam, cara konversi, dan fee
   function konversi(riil, b, f) {
-    var o = {}, urut = [], rinci = [], nilai = {}, cr = cara(f), fee = feeOf(f);
+    var o = {}, urut = [], rinci = [], total = 0, cr = cara(f), fee = feeOf(f);
     riil.forEach(function (x, i) {
       if (!x.n || !x.q) return;
       var c = cr || x.kx ? hitung(x, b, cr, fee) : { k: '', st: 'jam' }; rinci.push(Object.assign({ i: i, x: x }, c)); if (c.st !== 'ok') return;
       // Satu rapat cukup satu baris makan siang, apa pun waktu tiap pesanannya
       var w = /^Paket Buah/.test(c.k) ? '' : !x.kx && (cr === 'makan' || cr === 'pras') ? (x.w === 'Malam' ? 'Malam' : 'Siang') : x.w || '', k = c.k + '|' + w;
-      if (!o[k]) { o[k] = { k: c.k, w: w, q: 0, s: satuan(c.k) }; urut.push(k); }
-      o[k].q += c.q; nilai[c.k] = (nilai[c.k] || 0) + c.v;
+      if (!o[k]) { o[k] = { k: c.k, w: w, v: 0 }; urut.push(k); }
+      o[k].v += c.v; total += c.v;
     });
-    return { blanko: urut.map(function (k) { return o[k]; }), rinci: rinci, nilai: nilai };
+    return { blanko: urut.map(function (k) { var z = o[k]; return { k: z.k, w: z.w, q: naik(z.v / pagu(z.k, b)), s: satuan(z.k) }; }), rinci: rinci, total: total };
   }
-  // Harga per paket setelah jumlah Blanko diketahui, termasuk bila jumlahnya diubah manual
+
+  // ---------- Simulasi: nilai pesanan dibagi ke beberapa paket ----------
+  function jumlahkan(p, q) { return p.reduce(function (s, h, i) { return s + h * q[i]; }, 0); }
+  // Terbagi rata: jumlah tiap paket hampir sama. Dari semua susunan di sekitarnya dipilih yang lebihnya paling kecil, minimal satu tiap paket
+  function rata(p, v) {
+    var n = Math.max(0, Math.floor(v / jumlahkan(p, p.map(function () { return 1; })) + 1e-9)), d = p.length > 5 ? 0 : Math.min(3, Math.floor(n / 10)), best = null;
+    (function coba(q) {
+      if (q.length < p.length) { for (var i = Math.max(1, n - d); i <= n + d + 1; i++) coba(q.concat(i)); return; }
+      var l = jumlahkan(p, q) - v, j = Math.max.apply(0, q) - Math.min.apply(0, q); if (l < -0.01) return;
+      if (!best || l < best.l - 0.01 || (l < best.l + 0.01 && j < best.j)) best = { q: q, l: l, j: j };
+    })([]);
+    return best.q;
+  }
+  // Susunan yang ditawarkan untuk paket di Blanko. Paket pertama dianggap paket utama
+  function simulasi(f) {
+    var b = bulan(f), v = konversi(f.riil, b, f).total, p = f.blanko.map(function (x) { return pagu(x.k, b); }), l = [], n = +f.peserta || 0;
+    if (!v || !p.length || p.some(function (h) { return !h; })) return [];
+    function usul(id, nama, q) { if (!l.some(function (z) { return z.q.join() === q.join(); })) l.push({ id: id, nama: nama, q: q, lebih: jumlahkan(p, q) - v }); }
+    if (p.length === 1) { usul('rata', 'Satu paket', [naik(v / p[0])]); return l; }
+    usul('rata', 'Terbagi rata', rata(p, v));
+    var sisa = p.slice(1), min = jumlahkan(sisa, sisa.map(function () { return 1; })), nama = f.blanko[0].k;
+    // Paket utama sesuai jumlah peserta, sisanya ke paket lain
+    if (n && n * p[0] + min <= v) usul('peserta', nama + ' sesuai peserta', [n].concat(rata(sisa, v - n * p[0])));
+    // Paket utama sebanyak mungkin, paket lain hanya untuk menutup sisanya
+    for (var m = Math.floor((v - min) / p[0]), best = null, i = Math.max(1, m - 2); i <= Math.max(1, m + 1); i++) {
+      var q = [i].concat(v - i * p[0] > min ? rata(sisa, v - i * p[0]) : sisa.map(function () { return 1; })), z = jumlahkan(p, q) - v;
+      if (z > -0.01 && (!best || z < best.z)) best = { q: q, z: z };
+    }
+    if (best) usul('utama', 'Utamakan ' + nama, best.q);
+    return l;
+  }
+  // Jumlah di Blanko mengikuti susunan yang dipilih (f.sim), dan ikut berubah saat pesanannya berubah
+  function terapkan(f) {
+    var l = f.sim ? simulasi(f) : [], s = l.filter(function (z) { return z.id === f.sim; })[0] || l[0];
+    if (s) f.blanko.forEach(function (x, i) { x.q = s.q[i]; });
+    return l;
+  }
+  function isiBlanko(f) { if (!f.auto) terapkan(f); else f.blanko = konversi(f.riil, bulan(f), f).blanko; }
+
+  // Nilai Blanko dibanding nilai pesanan. null = belum ada pesanan yang bisa dihitung
+  function banding(r) {
+    var b = bulan(r), v = konversi(r.riil, b, r).total, n = r.blanko.reduce(function (s, x) { return s + (+x.q || 0) * pagu(x.k, b); }, 0);
+    return v ? { riil: v, blanko: n, lebih: Math.round(n - v) } : null;
+  }
+  function selisih(l) { return l < 0 ? 'Kurang ' + rp(-l) : l ? 'Lebih ' + rp(l) : 'Pas'; }
   function ringkas(r) {
-    var n = konversi(r.riil, bulan(r), r).nilai, a = Object.keys(n); if (!a.length) return '';
-    return '<ul class="lst ringkas">' + a.map(function (k) {
-      var q = r.blanko.reduce(function (s, b) { return s + (b.k === k ? +b.q || 0 : 0); }, 0), h = q ? n[k] / q : 0, p = pagu(k, bulan(r)), lebih = !q || (p && h > p + 0.5);
-      return '<li' + (lebih ? ' class="lebih"' : '') + '><span>' + esc(k) + '<br><span class="small">' + (q ? G.nf(q) + ' x ' + rp(h) + (lebih ? ', di atas maksimal ' + rp(p) : '') : 'Belum ada di Blanko') + '</span></span><b>' + rp(n[k]) + '</b></li>';
-    }).join('') + '</ul>';
+    var z = banding(r), b = bulan(r), fee = feeOf(r); if (!z) return '';
+    return '<ul class="lst ringkas">' + r.blanko.filter(function (x) { return x.k && +x.q; }).map(function (x) { return '<li><span>' + esc(namaBlanko(x)) + '<br><span class="small muted">' + G.nf(x.q) + ' x ' + rp(pagu(x.k, b)) + '</span></span><b>' + rp(x.q * pagu(x.k, b)) + '</b></li>'; }).join('') +
+      '<li><span>Nilai Blanko</span><b>' + rp(z.blanko) + '</b></li><li><span>Pesanan riil' + (fee ? ' + fee ' + G.nf(fee) + '%' : '') + '</span><b>' + rp(z.riil) + '</b></li></ul><div class="note ' + (z.lebih < 0 ? 'warn' : 'ok') + '"><b>' + selisih(z.lebih) + '</b>' + (z.lebih < 0 ? ' dari pesanan riil. Tambah paketnya atau tekan Simulasikan.' : z.lebih ? ' dari pesanan riil.' : ', sama dengan pesanan riil.') + '</div>';
   }
   function hargaLalu(n, s) {
     var h = '', t = ''; terdekat().forEach(function (r) { r.riil.forEach(function (x) { if (x.h && x.n.toLowerCase() === n.toLowerCase() && x.s === s && (r.at || '') >= t) { h = x.h; t = r.at || ''; } }); });
@@ -148,7 +188,7 @@
 
   // ---------- Form ----------
   function kosongRiil(g) { return { g: g || 'Makan', n: '', q: '', s: '', w: '', h: '' }; }
-  function baru() { var s = set(); return { tglMinta: G.today(), tgl: '', tgl2: '', jam1: '', jam2: '', fungsi: '', pemohon: '', manual: false, jabatan: '', dari: '', kepada: s.kepada || '', perihal: s.perihal || '', judul: '', peserta: '', ruang: s.ruang || '', layout: s.layout || 'Round Table', infocus: false, vip: false, lain: '', cc: s.cc || '', gl: s.gl || '', wbs: '', kota: s.kota || 'Rantau', catatan: '', nomorKons: '', riil: [kosongRiil()], blanko: [], auto: true, konv: 'auto', fee: null, setuju: { nama: '', jab: '' }, proses: Object.assign({}, s.proses) }; }
+  function baru() { var s = set(); return { tglMinta: G.today(), tgl: '', tgl2: '', jam1: '', jam2: '', fungsi: '', pemohon: '', manual: false, jabatan: '', dari: '', kepada: s.kepada || '', perihal: s.perihal || '', judul: '', peserta: '', ruang: s.ruang || '', layout: s.layout || 'Round Table', infocus: false, vip: false, lain: '', cc: s.cc || '', gl: s.gl || '', wbs: '', kota: s.kota || 'Rantau', catatan: '', nomorKons: '', riil: [kosongRiil()], blanko: [], auto: true, konv: 'auto', sim: '', fee: null, setuju: { nama: '', jab: '' }, proses: Object.assign({}, s.proses) }; }
   function baca() {
     var f = R.f;
     ['tglMinta', 'tgl', 'tgl2', 'jam1', 'jam2', 'jabatan', 'dari', 'judul', 'peserta', 'ruang', 'layout', 'infocus', 'vip', 'lain', 'cc', 'gl', 'wbs', 'catatan', 'nomorKons', 'kepada', 'perihal'].forEach(function (k) { if ($('#r_' + k)) f[k] = G.val('r_' + k); });
@@ -157,7 +197,7 @@
     if ($('#r_proses')) f.proses = { nama: G.val('r_proses'), jab: G.val('r_prosesj') };
     G.$$('[data-ri]').forEach(function (tr) { var x = f.riil[+tr.getAttribute('data-ri')]; if (!x) return; G.$$('[data-k]', tr).forEach(function (e) { var k = e.getAttribute('data-k'); x[k] = k === 'q' ? +e.value || '' : k === 'h' ? uang(e.value) : e.value.trim(); }); });
     G.$$('[data-bi]').forEach(function (tr) { var x = f.blanko[+tr.getAttribute('data-bi')]; if (!x) return; G.$$('[data-k]', tr).forEach(function (e) { var k = e.getAttribute('data-k'); x[k] = k === 'q' ? +e.value || '' : e.value; }); x.s = satuan(x.k); });
-    if (f.auto) f.blanko = konversi(f.riil, bulan(f), f).blanko;
+    isiBlanko(f);
     return f;
   }
   function cellSel(k, opts, cur, chg, label) { return '<select class="select sm" data-k="' + k + '" data-chg="' + chg + '" aria-label="' + label + '">' + G.opts(opts, cur) + '</select>'; }
@@ -178,15 +218,17 @@
     return t + (c === 'makan' ? 'dapat makan siang, jadi semua masuk Paket Makan Box.' : c === 'snack' ? 'dapat snack, jadi masuk Snack Box.' : 'di bawah 3 jam, SE tidak menyediakan konsumsi. Dihitung menurut jenis pesanan.');
   }
   function tabelBlanko(f) {
-    var fe = feeOf(f), c = konversi(f.riil, bulan(f), f), ke = [['', 'Tidak dikonversi']].concat(KAT.map(function (k) { return k[0]; }));
-    return '<div id="rBlanko"><div class="konv">' + G.fld('Konversi ke', G.sel('r_konv', KONV, f.konv || 'menu', 'rapat.konv')) + G.fld('Fee (%)', G.inp('r_fee', fe == null ? '' : G.nf(fe), { mode: 'decimal', chg: 'rapat.fee' })) + '<p class="small muted">' + esc(alasan(f)) + (fe == null ? ' <span class="kurang">Isi fee dulu.</span>' : fe ? ' Harga paket sudah termasuk fee ' + G.nf(fe) + '%.' : ' Harga paket belum termasuk fee.') + '</p></div>' + (c.rinci.length ? '<div class="rinci">' + c.rinci.map(function (r) {
+    var fe = feeOf(f), fb = feeBawaan(bulan(f)), sm = terapkan(f), c = konversi(f.riil, bulan(f), f), ke = [['', 'Tidak dikonversi']].concat(KAT.map(function (k) { return k[0]; }));
+    return '<div id="rBlanko"><div class="konv">' + G.fld('Konversi ke', G.sel('r_konv', KONV, f.konv || 'menu', 'rapat.konv')) + G.fld('Fee (%)', G.inp('r_fee', fe == null ? '' : G.nf(fe), { mode: 'decimal', chg: 'rapat.fee' })) + '<p class="small muted">' + esc(alasan(f)) + (fe == null ? ' <span class="kurang">Isi fee dulu.</span>' : fe ? ' Harga riil ditambah fee ' + G.nf(fe) + '% sebelum dikonversi.' : ' Belum ditambah fee.') + (f.fee !== null && fb != null && fb !== fe ? ' Fee di Pengaturan ' + G.nf(fb) + '%. ' + G.btn('Pakai ' + G.nf(fb) + '%', 'rapat.feeBawaan', { cls: 'sm' }) : '') + '</p></div>' + (c.rinci.length ? '<div class="rinci">' + c.rinci.map(function (r) {
       return '<div class="rinci-row"><span><b>' + esc(r.x.n) + '</b><br><span class="small muted">' + esc(G.nf(r.x.q) + ' ' + r.x.s + (r.x.h ? ' x ' + rp(r.x.h) + (fe ? ' + fee' : '') : '')) + '</span></span><select class="select sm" data-chg="rapat.ke" data-v="' + r.i + '" aria-label="Paket untuk ' + esc(r.x.n) + '">' + G.opts(ke, r.k) + '</select><span class="hsl">' +
-        ({ ok: '<b>' + G.nf(r.q) + ' ' + esc(satuan(r.k)) + '</b><br><span class="small muted">@ ' + rp(r.v / r.q) + '</span>', jam: '<span class="small kurang">Isi jam rapat</span>', harga: '<span class="small kurang">Isi harga satuan</span>', pagu: '<span class="small kurang">Harga maksimal belum diatur</span>', tidak: '<span class="small muted">-</span>' })[r.st] + '</span></div>';
+        ({ ok: '<b>' + rp(r.v) + '</b>' + (fe ? '<br><span class="small muted">termasuk fee</span>' : ''), jam: '<span class="small kurang">Isi jam rapat</span>', harga: '<span class="small kurang">Isi harga satuan</span>', pagu: '<span class="small kurang">Harga paket belum diatur</span>', tidak: '<span class="small muted">-</span>' })[r.st] + '</span></div>';
     }).join('') + '</div>' : '') + (f.blanko.length ? f.blanko.map(function (b, i) {
       return '<div class="item-row bl" data-bi="' + i + '">' + cellSel('k', KAT.map(function (k) { return k[0]; }), b.k, 'rapat.blk', 'Paket') + cellSel('w', WAKTU.map(function (w) { return [w, w || 'Waktu']; }), b.w, 'rapat.blk', 'Waktu') + '<input class="input sm num" data-k="q" data-chg="rapat.blk" type="number" min="0" inputmode="numeric" value="' + esc(b.q) + '" aria-label="Jumlah"><span class="muted small sat">' + esc(b.s) + '</span><button type="button" class="icon-btn" data-act="rapat.blkHapus" data-v="' + i + '" aria-label="Hapus baris">×</button></div>';
     }).join('') : '<p class="muted small">Terisi otomatis setelah pesanan dan harga satuan diisi.</p>') +
+      '<div class="tambah"><span class="small muted">Tambah paket, langsung dibagi</span><div class="fleet-acts">' + KAT.map(function (k) { return G.btn('+ ' + esc(k[0].replace('Paket Makan ', 'Makan ').replace('Paket Buah - Porsi', 'Buah')), 'rapat.blkTambah', { cls: 'sm', v: k[0] }); }).join('') + '</div></div>' +
+      (sm.length > 1 ? '<div class="sim" role="group" aria-label="Pilihan pembagian">' + sm.map(function (z, i) { var on = z.id === f.sim || (!i && !sm.some(function (y) { return y.id === f.sim; })); return '<button type="button" class="sim-o" data-act="rapat.simPilih" data-v="' + z.id + '" aria-pressed="' + on + '"><span><b>' + esc(z.nama) + '</b><br><span class="small">' + esc(z.q.map(function (q, j) { return G.nf(q) + ' ' + f.blanko[j].k; }).join(' + ')) + '</span></span><b>' + selisih(Math.round(z.lebih)) + '</b></button>'; }).join('') + '</div>' : '') +
       ringkas(f) +
-      '<div class="toolbar">' + G.btn('Tambah paket', 'rapat.blkTambah', { cls: 'sm' }) + (f.auto ? '<span class="small muted">Dihitung otomatis</span>' : G.btn('Hitung ulang otomatis', 'rapat.auto', { cls: 'sm' }) + '<span class="small muted">Sudah diubah manual</span>') + '</div></div>';
+      '<div class="toolbar">' + G.btn('Simulasikan', 'rapat.simulasi', { cls: 'sm primary', dis: !f.blanko.length }) + (f.auto ? '<span class="small muted">Dihitung otomatis</span>' : G.btn('Kembali ke otomatis', 'rapat.auto', { cls: 'sm' }) + '<span class="small muted">' + (f.sim ? 'Dibagi lewat simulasi' : 'Jumlah diubah manual') + '</span>') + '</div></div>';
   }
   // Data lama dari Excel tidak punya jam, jadi boleh tetap kosong saat diubah
   function wajibJam() { return !(R.edit && !(cari(R.edit) || {}).jam1); }
@@ -204,7 +246,7 @@
       '<div class="fleet-fld"><span>Fasilitas tambahan</span><div class="cekrow"><label class="cekbox"><input type="checkbox" id="r_infocus" data-chg="rapat.ubah"' + (f.infocus ? ' checked' : '') + '> Infocus &amp; Screen</label><label class="cekbox"><input type="checkbox" id="r_vip" data-chg="rapat.ubah"' + (f.vip ? ' checked' : '') + '> VIP Arrangement</label></div></div>' +
       G.fld('Fasilitas lainnya', G.inp('r_lain', f.lain, { chg: 'rapat.ubah' }), 'wide') + '</div></div>' +
       '<div class="card card-pad"><h4 class="section-title">Pesanan riil</h4><p class="muted small ket">Tulis pesanan dan harga satuan yang sebenarnya. Contoh: Bakso, 25 Porsi, harga 36.000.</p>' + tabelRiil(f) + '</div>' +
-      '<div class="card card-pad"><h4 class="section-title">Blanko (hasil konversi)</h4><p class="muted small ket">Dihitung dari jam rapat dan harga satuan. Paket tiap pesanan bisa diganti. Jumlah paket ini yang tercetak di Form Permohonan.</p>' + tabelBlanko(f) + '</div>' +
+      '<div class="card card-pad"><h4 class="section-title">Blanko (hasil konversi)</h4><p class="muted small ket">Dihitung dari jam rapat, harga satuan, dan harga tetap tiap paket. Jumlah paket ini yang tercetak di Form Permohonan.</p>' + tabelBlanko(f) + '</div>' +
       '<details class="card set-sec"' + (R.buka ? ' open' : '') + '><summary><span class="set-t">Pembebanan dan tanda tangan</span><span class="set-chev" aria-hidden="true"></span></summary><div class="set-body"><div class="fleet-form">' +
       G.fld('Kepada', G.inp('r_kepada', f.kepada), 'wide') + G.fld('Dari', G.inp('r_dari', f.dari)) + G.fld('Perihal', G.inp('r_perihal', f.perihal)) +
       G.fld('Cost Center', G.inp('r_cc', f.cc)) + G.fld('G/L Account', G.inp('r_gl', f.gl)) + G.fld('WBS / Internal Order', G.inp('r_wbs', f.wbs)) + G.fld('Nomor form konsumsi', G.inp('r_nomorKons', f.nomorKons), '', 'Angka di depan /' + esc(set().kode || 'PHR60520')) +
@@ -247,8 +289,10 @@
     var tanpa = konversi(riil, bulan(f), f).rinci.filter(function (r) { return r.st === 'harga'; }).map(function (r) { return r.x.n; });
     if (tanpa.length && f.auto && !(await G.ask('Harga satuan belum diisi', '<p>Pesanan ini belum ikut dikonversi ke Blanko: <b>' + esc(tanpa.join(', ')) + '</b>.</p>', 'Tetap simpan'))) return;
     if (!riil.length && !bl.length && !(await G.ask('Tanpa konsumsi?', 'Reservasi ini belum berisi pesanan makan atau minum.', 'Tetap simpan'))) return;
+    var bd = banding({ riil: riil, blanko: bl, tgl: f.tgl, jam1: f.jam1, jam2: f.jam2, konv: f.konv, fee: f.fee });
+    if (bd && bd.lebih < 0 && !(await G.ask('Nilai Blanko masih kurang', '<p>Nilai Blanko <b>' + rp(bd.blanko) + '</b>, pesanan riil <b>' + rp(bd.riil) + '</b>. Kurang <b>' + rp(-bd.lebih) + '</b>.</p>', 'Tetap simpan'))) return;
     var lama = R.edit ? cari(R.edit) : null, id = R.edit || G.uid('R'), rec = {}, hasil = null, ch = {};
-    ['tglMinta', 'tgl', 'tgl2', 'jam1', 'jam2', 'fungsi', 'pemohon', 'jabatan', 'dari', 'kepada', 'perihal', 'judul', 'peserta', 'ruang', 'layout', 'infocus', 'vip', 'lain', 'cc', 'gl', 'wbs', 'kota', 'catatan', 'nomorKons', 'setuju', 'proses', 'auto', 'konv'].forEach(function (k) { rec[k] = f[k]; });
+    ['tglMinta', 'tgl', 'tgl2', 'jam1', 'jam2', 'fungsi', 'pemohon', 'jabatan', 'dari', 'kepada', 'perihal', 'judul', 'peserta', 'ruang', 'layout', 'infocus', 'vip', 'lain', 'cc', 'gl', 'wbs', 'kota', 'catatan', 'nomorKons', 'setuju', 'proses', 'auto', 'konv', 'sim'].forEach(function (k) { rec[k] = f[k]; });
     if (f.fee !== undefined && feeOf(f) != null) rec.fee = feeOf(f);
     rec.dari = rec.dari || rec.jabatan; rec.riil = riil.map(function (x) { return Object.assign({}, x, { ke: paketOf(x, cara(f)) }); }); rec.blanko = bl;
     G.loading('Menyimpan reservasi…');
@@ -273,7 +317,7 @@
       '<div class="toolbar">' + G.btn('PDF Form Permohonan', 'rapat.pdf1', { cls: 'primary', id: r.id, dis: !r.blanko.length }) + G.btn('PDF Permintaan Konsumsi', 'rapat.pdf2', { cls: 'primary', id: r.id, dis: !r.riil.length }) + G.btn('Copy', 'rapat.copy', { id: r.id }) + '</div>' +
       '<dl class="kv2">' + kv('Tanggal permintaan', G.fmtDate(r.tglMinta)) + kv('Tanggal rapat', r.tgl ? G.fmtHari(r.tgl) + (r.tgl2 ? ' sampai ' + G.fmtDate(r.tgl2) : '') : '') + kv('Jam', r.jam1 ? pukul(r) + ' WIB' : '') + kv('Pemohon', r.pemohon + ', ' + r.jabatan) + kv('Fungsi', r.fungsi) + kv('Peserta', r.peserta) + kv('Ruang dan layout', r.ruang + ', ' + r.layout) + kv('Diproses oleh', r.proses ? r.proses.nama : '') + (r.catatan ? kv('Catatan', r.catatan) : '') + (r.info ? kv('Info data', r.info) : '') + '</dl>' +
       '<div class="dua"><div><h4 class="section-title">Pesanan riil</h4>' + lst(r.riil.map(function (x) { return [x.n + (x.ket ? ' ' + x.ket : '') + (x.w ? ' (' + x.w + ')' : ''), G.nf(x.q) + ' ' + x.s + (x.h ? ' @ ' + rp(x.h) : '')]; }), 'Belum ada data riil.') + '</div><div><h4 class="section-title">Blanko</h4>' + lst(r.blanko.map(function (b) { return [namaBlanko(b), G.nf(b.q) + ' ' + b.s]; }), 'Blanko belum dibuat.') + '</div></div>' +
-      (r.riil.some(function (x) { return x.h; }) ? '<div><h4 class="section-title">Nilai per paket' + (r.fee ? ', termasuk fee ' + G.nf(r.fee) + '%' : '') + '</h4>' + ringkas(r) + '</div>' : '') +
+      (r.riil.some(function (x) { return x.h; }) ? '<div><h4 class="section-title">Nilai Blanko</h4>' + ringkas(r) + '</div>' : '') +
       (ed ? '<div class="toolbar">' + G.btn('Ubah', 'rapat.ubahData', { id: r.id }) + G.btn('Pakai lagi', 'rapat.salin', { id: r.id, title: 'Buat reservasi baru dengan isi yang sama' }) + (r.status === 'Diajukan' ? G.btn('Tandai selesai', 'rapat.selesai', { id: r.id }) : '') + (r.status === 'Batal' ? G.btn('Aktifkan lagi', 'rapat.aktif', { id: r.id }) : G.btn('Batalkan', 'rapat.batal', { id: r.id })) + G.btn('Hapus', 'rapat.hapus', { id: r.id, cls: 'danger' }) + '</div>' : '') +
       (r.at ? '<p class="small muted" style="margin:0">Terakhir diubah ' + esc(r.by + ', ' + G.stampTxt(r.at)) + '</p>' : r.sumber ? '<p class="small muted" style="margin:0">Data dari Excel Blanko dan Reservasi November.</p>' : ''));
   }
@@ -324,14 +368,13 @@
         return { act: 'rapat.buka', id: r.id, cls: 'clickable' + (r.status === 'Batal' ? ' redup' : ''), c: ['<b>' + (r.no || '-') + '</b>', '<span class="nowrap">' + (esc(G.fmtShort(r.tgl)) || G.badge('tanpa tanggal', 'warn')) + '</span>', '<b>' + esc(r.judul) + '</b><div class="small muted">' + esc(r.pemohon + ' · ' + r.fungsi) + '</div>', esc(r.peserta || '-'), '<span class="small">' + (esc(txtRiil(r)) || '<span class="muted">-</span>') + '</span>', '<span class="small">' + (esc(txtBlanko(r)) || G.badge('belum dibuat', 'warn')) + '</span>', G.badge(r.status, stCls(r.status)) + (r.status === 'Batal' && G.canEdit() ? ' ' + G.btn('Hapus', 'rapat.hapus', { cls: 'sm danger', id: r.id }) : '')] };
       }), 'Tidak ada reservasi yang cocok') + (l.length > R.lim ? '<div class="center" style="padding:14px">' + G.btn('Tampilkan lebih banyak (' + (l.length - R.lim) + ' lagi)', 'rapat.lagi') + '</div>' : '');
   }
-  // Hasil konversi per pesanan hanya ditulis bila Blanko tidak diubah manual, supaya Excel sama dengan form
-  function paket(r, x) { var c = r.auto && x.h ? hitung(x, bulan(r), cara(r), feeOf(r)) : {}; return c.st === 'ok' ? [c.k, c.q, Math.round(c.v / c.q)] : ['', '', '']; }
+  function paket(r, x) { var c = x.h ? hitung(x, bulan(r), cara(r), feeOf(r)) : {}; return c.st === 'ok' ? [Math.round(c.v), r.auto ? c.k : ''] : ['', '']; }
   async function excel() {
     var l = saring().slice().reverse(), nm = R.flt.bln ? G.monthName(R.flt.bln) : 'Tahun ' + R.th.slice(6);
     await G.excel('Reservasi Tatap Muka ' + nm, [
-      { nama: 'Blanko', judul: 'MONITORING RESERVASI TATAP MUKA - ' + nm.toUpperCase(), kolom: [['No', 6], ['Tanggal Permintaan', 18], ['Kepada', 30], ['Dari', 28], ['Perihal', 30], ['Judul', 40], ['Jumlah Peserta', 14], ['Ruang Rapat', 14], ['Periode Rapat', 18], ['Layout Ruangan', 14], ['Fasilitas Tambahan', 18], ['Cost Center', 12], ['G/L Account', 13]].concat([1, 2, 3, 4, 5].map(function (n) { return ['Permintaan ' + n, 26]; }), [['Diajukan - Nama', 24], ['Diajukan - Jabatan', 28], ['Diproses - Nama', 20], ['Diproses - Jabatan', 28], ['Status', 11]]),
-        baris: l.map(function (r) { var p = r.blanko.map(function (b) { return namaBlanko(b) + ' ' + b.q + ' ' + b.s; }); if (p.length > 5) p = p.slice(0, 4).concat(p.slice(4).join(', ')); while (p.length < 5) p.push(''); return [r.no || '', G.tglX(r.tglMinta), r.kepada || set().kepada, r.dari, r.perihal || set().perihal, r.judul, /^\d+$/.test(r.peserta) ? +r.peserta : r.peserta, r.ruang, r.tgl2 ? G.fmtDate(r.tgl) + ' sd ' + G.fmtDate(r.tgl2) : G.tglX(r.tgl), r.layout, [r.infocus ? 'Infocus & Screen' : '', r.vip ? 'VIP Arrangement' : '', r.lain].filter(Boolean).join(', ') || 'Tidak Ada', r.cc, r.gl].concat(p, [r.pemohon, r.jabatan, r.proses ? r.proses.nama : '', r.proses ? r.proses.jab : '', r.status]); }) },
-      { nama: 'Pesanan Riil', judul: 'PESANAN KONSUMSI RIIL - ' + nm.toUpperCase(), kolom: [['No', 6], ['Tanggal', 18], ['Judul', 42], ['Fungsi', 11], ['Jenis', 13], ['Pesanan', 26], ['Waktu', 9], ['Qty', 8, '#,##0.##'], ['Satuan', 11], ['Harga Satuan', 14, '#,##0'], ['Total', 15, '#,##0'], ['Fee (%)', 9, '#,##0.##'], ['Paket Blanko', 24], ['Qty Paket', 10, '#,##0'], ['Harga Paket', 14, '#,##0'], ['Keterangan', 18]], baris: l.reduce(function (a, r) { return a.concat(r.riil.map(function (x) { return [r.no || '', G.tglX(r.tgl), r.judul, r.fungsi, x.g, x.n, x.w || '', x.q, x.s, x.h || '', x.h ? x.q * x.h : '', (x.h && r.fee) || ''].concat(paket(r, x), [x.ket || '']); })); }, []) }]);
+      { nama: 'Blanko', judul: 'MONITORING RESERVASI TATAP MUKA - ' + nm.toUpperCase(), kolom: [['No', 6], ['Tanggal Permintaan', 18], ['Kepada', 30], ['Dari', 28], ['Perihal', 30], ['Judul', 40], ['Jumlah Peserta', 14], ['Ruang Rapat', 14], ['Periode Rapat', 18], ['Layout Ruangan', 14], ['Fasilitas Tambahan', 18], ['Cost Center', 12], ['G/L Account', 13]].concat([1, 2, 3, 4, 5].map(function (n) { return ['Permintaan ' + n, 26]; }), [['Diajukan - Nama', 24], ['Diajukan - Jabatan', 28], ['Diproses - Nama', 20], ['Diproses - Jabatan', 28], ['Status', 11], ['Riil + Fee', 15, '#,##0'], ['Nilai Blanko', 15, '#,##0'], ['Lebih', 13, '#,##0']]),
+        baris: l.map(function (r) { var z = banding(r), p = r.blanko.map(function (b) { return namaBlanko(b) + ' ' + b.q + ' ' + b.s; }); if (p.length > 5) p = p.slice(0, 4).concat(p.slice(4).join(', ')); while (p.length < 5) p.push(''); return [r.no || '', G.tglX(r.tglMinta), r.kepada || set().kepada, r.dari, r.perihal || set().perihal, r.judul, /^\d+$/.test(r.peserta) ? +r.peserta : r.peserta, r.ruang, r.tgl2 ? G.fmtDate(r.tgl) + ' sd ' + G.fmtDate(r.tgl2) : G.tglX(r.tgl), r.layout, [r.infocus ? 'Infocus & Screen' : '', r.vip ? 'VIP Arrangement' : '', r.lain].filter(Boolean).join(', ') || 'Tidak Ada', r.cc, r.gl].concat(p, [r.pemohon, r.jabatan, r.proses ? r.proses.nama : '', r.proses ? r.proses.jab : '', r.status], z ? [Math.round(z.riil), z.blanko, z.lebih] : ['', '', '']); }) },
+      { nama: 'Pesanan Riil', judul: 'PESANAN KONSUMSI RIIL - ' + nm.toUpperCase(), kolom: [['No', 6], ['Tanggal', 18], ['Judul', 42], ['Fungsi', 11], ['Jenis', 13], ['Pesanan', 26], ['Waktu', 9], ['Qty', 8, '#,##0.##'], ['Satuan', 11], ['Harga Satuan', 14, '#,##0'], ['Total', 15, '#,##0'], ['Fee (%)', 9, '#,##0.##'], ['Total + Fee', 15, '#,##0'], ['Paket Blanko', 24], ['Keterangan', 18]], baris: l.reduce(function (a, r) { return a.concat(r.riil.map(function (x) { return [r.no || '', G.tglX(r.tgl), r.judul, r.fungsi, x.g, x.n, x.w || '', x.q, x.s, x.h || '', x.h ? x.q * x.h : '', (x.h && r.fee) || ''].concat(paket(r, x), [x.ket || '']); })); }, []) }]);
   }
   function lengkap(r) { var s = set(); return Object.assign({}, r, { kepada: r.kepada || s.kepada, perihal: r.perihal || s.perihal, kota: r.kota || s.kota }); }
   async function mulai(r, salin) {
@@ -357,7 +400,7 @@
   G.routes.rapat = { t: 'Reservasi Tatap Muka', s: 'Form rapat, konsumsi, dan konversi Blanko', need: ['master'], view: view };
   G.routes['rapat-riwayat'] = { t: 'Riwayat Reservasi', s: 'Rekap reservasi, pesanan riil, dan Blanko', need: ['master'], view: riwayat };
   G.mod.rapat = {
-    jatah: jatah, cara: cara,
+    jatah: jatah, cara: cara, susunan: simulasi, banding: banding,
     // Dipakai Beranda
     muat: muat, semua: terdekat, pukul: pukul, lewat: function () { return lewat(terdekat()); }, selesaiLewat: function () { return selesaikan(lewat(terdekat())); },
     hari: function (t) { return terdekat().filter(function (r) { return r.status !== 'Batal' && r.tgl && r.tgl <= t && (r.tgl2 || r.tgl) >= t; }).sort(function (a, b) { return (a.jam1 || '').localeCompare(b.jam1 || ''); }); },
@@ -373,19 +416,26 @@
     jabatan: function () { var l = R.f.jabatan, f = baca(); if (!f.dari || f.dari === l) { f.dari = f.jabatan; if ($('#r_dari')) $('#r_dari').value = f.dari; } },
     daftar: function () { var f = baca(); f.manual = false; f.pemohon = ''; segar('form'); },
     riil: function (el) { baca(); segar(el.getAttribute('data-k') === 'g' ? 'riil' : ''); },
-    riilNama: function (el) { var i = +el.closest('[data-ri]').getAttribute('data-ri'), f = baca(), m = menuOf(f.riil[i].n); delete f.riil[i].ke; delete f.riil[i].kx; if (m) { f.riil[i].n = m.n; f.riil[i].s = m.s; f.riil[i].g = m.g; if (!f.riil[i].w) f.riil[i].w = /siang/i.test(m.n) ? 'Siang' : /malam/i.test(m.n) ? 'Malam' : /sarapan/i.test(m.n) ? 'Pagi' : ''; } f.riil[i].h = hargaLalu(f.riil[i].n, f.riil[i].s); if (f.auto) f.blanko = konversi(f.riil, bulan(f), f).blanko; segar('riil'); var q = $('[data-ri="' + i + '"] [data-k="q"]'); if (q && !q.value) q.focus(); },
+    riilNama: function (el) { var i = +el.closest('[data-ri]').getAttribute('data-ri'), f = baca(), m = menuOf(f.riil[i].n); delete f.riil[i].ke; delete f.riil[i].kx; if (m) { f.riil[i].n = m.n; f.riil[i].s = m.s; f.riil[i].g = m.g; if (!f.riil[i].w) f.riil[i].w = /siang/i.test(m.n) ? 'Siang' : /malam/i.test(m.n) ? 'Malam' : /sarapan/i.test(m.n) ? 'Pagi' : ''; } f.riil[i].h = hargaLalu(f.riil[i].n, f.riil[i].s); isiBlanko(f); segar('riil'); var q = $('[data-ri="' + i + '"] [data-k="q"]'); if (q && !q.value) q.focus(); },
     harga: function (el) { var h = uang(el.value); if (el.value.trim() && !h) G.toast('Harga satuan tidak terbaca. Contoh: 36.000', true); el.value = h ? G.nf(h) : ''; baca(); segar(); },
     // Pilihan untuk semua pesanan. Pilihan per pesanan dan jumlah yang diubah manual dihitung ulang
-    konv: function (el) { var f = baca(); f.konv = el.value; f.auto = true; f.riil.forEach(function (x) { delete x.ke; delete x.kx; }); baca(); segar(); },
+    konv: function (el) { var f = baca(); f.konv = el.value; f.auto = true; f.sim = ''; f.riil.forEach(function (x) { delete x.ke; delete x.kx; }); baca(); segar(); },
     // Dikosongkan = kembali ke bawaan
     fee: function (el) { var f = baca(), s = el.value.trim(), n = G.angka(s); if (s && !(n >= 0 && n <= 100)) G.toast('Fee diisi 0 sampai 100', true); else { f.fee = s ? n : null; baca(); } $('#rBlanko').isi = ''; segar(); },
-    ke: function (el) { var f = baca(), x = f.riil[+el.getAttribute('data-v')]; x.ke = el.value; x.kx = true; if (f.auto) f.blanko = konversi(f.riil, bulan(f), f).blanko; segar(); },
+    ke: function (el) { var f = baca(), x = f.riil[+el.getAttribute('data-v')]; x.ke = el.value; x.kx = true; isiBlanko(f); segar(); },
     riilTambah: function () { var f = baca(), z = f.riil[f.riil.length - 1]; f.riil.push(kosongRiil(z && z.g)); segar('riil'); var a = G.$$('[data-ri] [data-k="n"]'); a[a.length - 1].focus(); },
-    riilHapus: function (el) { var f = baca(); f.riil.splice(+el.getAttribute('data-v'), 1); if (!f.riil.length) f.riil.push(kosongRiil()); if (f.auto) f.blanko = konversi(f.riil, bulan(f), f).blanko; segar('riil'); },
-    blk: function () { R.f.auto = false; baca(); segar(); },
-    blkTambah: function () { var f = baca(); f.auto = false; f.blanko.push({ k: 'Snack Box', w: '', q: '', s: 'Box' }); segar(); },
-    blkHapus: function (el) { var f = baca(); f.auto = false; f.blanko.splice(+el.getAttribute('data-v'), 1); segar(); },
-    auto: function () { R.f.auto = true; baca(); segar(); },
+    riilHapus: function (el) { var f = baca(); f.riil.splice(+el.getAttribute('data-v'), 1); if (!f.riil.length) f.riil.push(kosongRiil()); isiBlanko(f); segar('riil'); },
+    // Jumlah yang diketik sendiri menghentikan simulasi. Mengganti paket atau waktunya tidak
+    blk: function (el) { R.f.auto = false; if (el.getAttribute('data-k') === 'q') R.f.sim = ''; baca(); segar(); },
+    blkTambah: function (el) { var f = baca(), k = el.getAttribute('data-v'); f.auto = false; f.sim = f.sim || 'rata'; f.blanko.push({ k: k, w: /Makan/.test(k) ? 'Siang' : '', q: '', s: satuan(k) }); isiBlanko(f); segar(); },
+    blkHapus: function (el) { var f = baca(); f.auto = false; f.blanko.splice(+el.getAttribute('data-v'), 1); isiBlanko(f); segar(); },
+    auto: function () { R.f.auto = true; R.f.sim = ''; baca(); segar(); },
+    simulasi: function () {
+      var f = baca(); f.auto = false; f.sim = f.sim || 'rata'; var l = terapkan(f); segar();
+      G.toast(!l.length ? 'Isi jam rapat, pesanan, dan harga satuannya dulu' : f.blanko.length < 2 ? 'Baru satu paket. Tambah paket lain supaya nilainya bisa dibagi' : 'Nilai pesanan dibagi ke ' + f.blanko.length + ' paket', !l.length);
+    },
+    simPilih: function (el) { var f = baca(); f.auto = false; f.sim = el.getAttribute('data-v'); isiBlanko(f); segar(); },
+    feeBawaan: function () { R.f.fee = null; baca(); segar(); },
     kosong: function () { R.f = baru(); R.edit = null; segar('form'); },
     buka: function (el) { var r = cari(el.getAttribute('data-id')); if (r) buka(r); },
     pdf1: function (el) { return G.pdf('permohonan', lengkap(cari(el.getAttribute('data-id')))); }, pdf2: function (el) { return G.pdf('konsumsi', lengkap(cari(el.getAttribute('data-id')))); },
