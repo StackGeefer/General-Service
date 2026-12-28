@@ -1,6 +1,6 @@
 # General Service Rantau Field
 
-Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah dinas, serta reservasi Layanan Service, Cleaning Service, dan Babat. Tampilan dan cara kerjanya mengikuti website Material Warehouse & Heavy Transport.
+Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah dinas, serta reservasi Layanan Service, Listrik, dan AC. Tampilan dan cara kerjanya mengikuti website Material Warehouse & Heavy Transport.
 
 ## Menu
 
@@ -10,18 +10,18 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | Kendaraan KRP | Request per tanggal atau lebih dari sehari, tombol **Copy Hari Ini**, peringatan unit rusak, bentrok, dan SIM habis |
 | Riwayat KRP | Daftar dan rekap per bulan atau setahun menurut fungsi, tujuan, kendaraan, dan driver, lengkap ke Excel |
 | Data Kendaraan | Kondisi unit, mobil pengganti, dan driver. **Perbarui dari Excel** membaca file kondisi kendaraan dari vendor dan data driver My Trucking. Request mendatang yang kendaraan atau drivernya berubah ditandai di Beranda dan bisa disesuaikan |
-| Reservasi Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko (nilai pesanan ditambah fee, dibagi harga tetap paket di bulan rapatnya), simulasi pembagian ke beberapa paket, snack atau makan siang dari jam rapat menurut matriks SE, dua PDF, pengingat ketentuan SE |
-| Daftar RDP | Data rumah, checklist fasilitas wajib menurut PRL penghuni (SK GM, hanya pekerja), unit AC per rumah atau kantor, request perbaikan AC, listrik, dan sipil |
 | Layanan Service | Reservasi pantry, event, LPG rumah dinas, perlengkapan, kirim surat, karangan bunga, mess, dan mobilisasi |
-| Cleaning Service | Reservasi pekerjaan kebersihan per area serta permintaan alat dan bahan |
-| Babat | Reservasi babat rumput, angkut sampah, dan tebang pohon. Lokasi dipilih dari daftar dan volumenya terisi otomatis |
-| Riwayat Pelayanan | Riwayat reservasi dan rekap bulanan, satu bagian untuk tiap layanan. Layanan Service: konsumsi rapat yang dicocokkan dengan Blanko. Cleaning Service: nilai kebersihan tiap area. Babat: volume tiap lokasi dan penebangan pohon |
+| Rapat Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko (nilai pesanan ditambah fee, dibagi harga tetap paket di bulan rapatnya), simulasi pembagian ke beberapa paket, snack atau makan siang dari jam rapat menurut matriks SE, dua PDF, pengingat ketentuan SE |
+| Listrik dan AC | Reservasi perbaikan dan pemasangan per lokasi, unit AC dipilih dari data AC, Surat Perintah, dan hasil pekerjaan. Ikut tampil di Daftar RDP |
+| Riwayat | Riwayat dan rekap semua reservasi, satu bagian untuk tiap menu: Layanan Service (dengan rekap tagihan), Rapat Tatap Muka (setahun atau per bulan), Listrik dan AC |
+| Daftar RDP | Data rumah, checklist fasilitas wajib menurut PRL penghuni (SK GM, hanya pekerja), barang di luar SK GM, unit AC per rumah atau kantor, dan request perbaikan sipil |
+| Cleaning Service dan Babat (disembunyikan) | Reservasi kebersihan, permintaan alat, babat rumput, angkut sampah, dan tebang pohon, beserta rekap bulanannya |
 | Monitoring Kontrak (disembunyikan) | Nilai, masa, realisasi per bulan, status PR, RO, SA, dan perkiraan kapan nilai kontrak habis |
 | Realisasi RK (disembunyikan) | RKAP dan realisasi per program tiap tahun, proyeksi setahun, dan rencana tahun depan |
 | Data Pekerja | Sumber pilihan Fungsi dan Nama di semua form. **Perbarui dari Excel** menampilkan yang baru, berubah, dan tidak ada di file sebelum disimpan |
 | TKO & Referensi | Dokumen PDF |
 
-Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya tetap tersimpan dan tetap dipakai untuk vendor serta nomor kontrak di PDF. Owner atau Co-Owner bisa menampilkannya lagi di Pengaturan > Menu yang ditampilkan. Pilihannya ada di `master.fitur`, dan elemen menu yang ikut disembunyikan diberi `data-fitur` di `index.html`.
+Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya tetap tersimpan dan tetap dipakai untuk vendor serta nomor kontrak di PDF. Owner atau Co-Owner bisa menampilkannya lagi di Pengaturan > Menu yang ditampilkan. Pilihannya ada di `master.fitur`, dan elemen menu yang ikut disembunyikan diberi `data-fitur` di `index.html`. Cleaning Service dan Babat disembunyikan dengan cara yang sama (`master.fitur.bersih`).
 
 ## Beranda
 
@@ -40,12 +40,12 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 
 ## Reservasi pekerjaan
 
-- Ketiga menu memakai satu mesin, `js/reservasi.js`. Tiap menu hanya mendaftarkan jenis pekerjaan dan isiannya.
+- Layanan Service, Listrik dan AC, Cleaning Service, dan Babat memakai satu mesin, `js/reservasi.js`. Tiap menu hanya mendaftarkan jenis pekerjaan dan isiannya.
 - Alurnya: isi form, **Copy** untuk dikirim ke pelaksana, cetak PDF, lalu tekan **Selesai** dan isi volume atau jumlah yang benar-benar dikerjakan. Yang belum dikerjakan bisa langsung disiapkan untuk tanggal baru.
 - PDF yang tersedia: Surat Perintah Pelaksanaan Pekerjaan, formulir permintaan alat, formulir permintaan konsumsi untuk pantry, SPK bulanan beserta rincian pekerjaannya, dan laporan bulanan.
 - Reservasi yang selesai otomatis masuk rekap bulan itu, menurut tanggal selesainya.
 - **Pakai lagi** membuat reservasi baru dengan isi yang sama untuk tanggal lain. Hasil, catatan, dan nomor suratnya tidak ikut.
-- Riwayat Pelayanan (`#/pelayanan-riwayat/<id>`) dipakai bersama. Isi tiap bagian datang dari `riwayat()` di menunya, dan bulan yang dipilih berlaku untuk semua bagian. Alamat lama seperti `#/babat-riwayat` tetap berfungsi.
+- Riwayat (`#/pelayanan-riwayat/<id>`) dipakai bersama. Isi tiap bagian datang dari `riwayat()` di menunya, dan bulan yang dipilih berlaku untuk semua bagian. Rapat mendaftar lewat `G.rsv.bagian()` karena tidak memakai mesin ini. Alamat lama seperti `#/rapat-riwayat` tetap berfungsi.
 
 ## Tagihan bulanan
 
@@ -66,7 +66,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Pesan commit dari website hanya berisi nama modul, tanpa nama orang.
 - Jangan pernah commit Excel, file cadangan, atau hasil `tools/satu-file.js` yang memuat data. Isinya tidak terenkripsi.
 - Pengaturan > Cadangan data mengunduh semua data dan memulihkannya. Sebelum dipulihkan, data yang sedang dipakai diunduh dulu sebagai pengaman.
-- Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan. Semuanya bisa ditampilkan lagi. Kecuali Reservasi Tatap Muka, yang juga punya tombol **Hapus**.
+- Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan. Semuanya bisa ditampilkan lagi. Kecuali Rapat Tatap Muka, yang juga punya tombol **Hapus**.
 - Harga satuan, nilai kontrak, nomor kontrak, dan nama vendor hanya ada di `data/`. Jangan menulisnya di kode, contoh isian, pesan commit, atau PR.
 
 ## Isian dan pembaruan otomatis

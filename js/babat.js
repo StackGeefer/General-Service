@@ -78,7 +78,7 @@
   function ukuran(x) { return 'diameter ' + UK.filter(function (u) { return u[0] === x.uk; })[0][1]; }
   function cetak(r, d) { return R.perintah(r, d); }
   var R = G.rsv.daftar({
-    id: 'babat', nama: 'Babat', ket: 'Reservasi babat rumput, angkut sampah, dan tebang pohon', data: ['babat-lokasi', 'babat-rekap', 'pohon'], area: AR, atur: atur,
+    id: 'babat', fitur: 'bersih', nama: 'Babat', ket: 'Reservasi babat rumput, angkut sampah, dan tebang pohon', data: ['babat-lokasi', 'babat-rekap', 'pohon'], area: AR, atur: atur,
     jenis: [
       { k: 'rumput', t: 'Babat rumput', lokasi: true, cariPh: 'Cari jalan, gedung, atau lapangan…', area: RUMPUT, sat: 'm²', penuh: true, jeda: 14, foto: true, gs: true, pdf: cetak, kepala: function (r) { return 'Babat rumput Area ' + G.uniq(r.l.map(function (x) { return NA[x.a]; })).join(', '); } },
       { k: 'sampah', t: 'Angkut sampah', lokasi: true, area: ['S'], sat: 'm³', jeda: 1, foto: true, gs: true, pdf: cetak },

@@ -341,7 +341,7 @@
   // Rapat yang tanggalnya sudah lewat ditandai selesai sekaligus
   function lewat(l) { var t = G.today(); return l.filter(function (r) { return r.status === 'Diajukan' && r.tgl && (r.tgl2 || r.tgl) < t; }); }
   async function selesaikan(l) {
-    if (!l.length || !(await G.ask('Tandai ' + l.length + ' rapat selesai?', '<p>' + l.slice(0, 5).map(function (r) { return esc(r.judul + ', ' + G.fmtShort(r.tgl)); }).join('<br>') + (l.length > 5 ? '<br>dan ' + (l.length - 5) + ' lainnya' : '') + '</p><p class="muted small">Kalau ada yang tidak jadi, batalkan dulu di Riwayat Reservasi.</p>', 'Tandai selesai'))) return;
+    if (!l.length || !(await G.ask('Tandai ' + l.length + ' rapat selesai?', '<p>' + l.slice(0, 5).map(function (r) { return esc(r.judul + ', ' + G.fmtShort(r.tgl)); }).join('<br>') + (l.length > 5 ? '<br>dan ' + (l.length - 5) + ' lainnya' : '') + '</p><p class="muted small">Kalau ada yang tidak jadi, batalkan dulu di Riwayat.</p>', 'Tandai selesai'))) return;
     G.loading('Menyimpan…');
     try { await DB.save(G.ubahBanyak(l, fileOf, { status: 'Selesai' }), 'reservasi tatap muka'); G.toast(l.length + ' rapat ditandai selesai'); await G.render(); } catch (e) { G.toast('Belum tersimpan. ' + e.message, true); } finally { G.loading(false); }
   }
@@ -355,18 +355,20 @@
     }).sort(function (a, b) { return (b.tgl || '').localeCompare(a.tgl || '') || b.no - a.no; });
   }
   function jumlah(l) { var o = {}; l.forEach(function (r) { if (r.status !== 'Batal') r.blanko.forEach(function (b) { o[b.k] = (o[b.k] || 0) + (+b.q || 0); }); }); return o; }
-  async function riwayat(v) {
-    var ts = await DB.names('rapat-'), cur = th(G.today()); if (ts.indexOf(cur) < 0) ts.push(cur); ts.sort().reverse();
-    if (!R.th || ts.indexOf(R.th) < 0) R.th = cur;
-    await muat(); var all = await DB.get(R.th), x = R.flt, l = saring(), j = jumlah(l), lw = lewat(all), bl = G.uniq(all.map(function (r) { return (r.tgl || '').slice(0, 7); })).sort().reverse();
-    v.innerHTML = '<div class="card card-pad toolbar filt">' + (ts.length > 1 ? G.sel('rr_t', ts.map(function (t) { return [t, 'Tahun ' + t.slice(6)]; }), R.th, 'rapat.rT', '', 'Pilih tahun') : '') + G.filt('rr_b', 'Semua bulan', bl.map(function (m) { return [m, G.monthName(m)]; }), x.bln, 'rapat.rB') + G.filt('rr_f', 'Semua fungsi', G.uniq(all.map(function (r) { return r.fungsi; })).sort(), x.fungsi, 'rapat.rF') +
+  // Bagian Rapat Tatap Muka di menu Riwayat. R.per = 'th' (setahun) atau 'bln', bulannya sama dengan bagian lain
+  function pasangPeriode() { R.bln = R.bln || G.today().slice(0, 7); R.per = R.per || 'th'; R.th = 'rapat-' + R.bln.slice(0, 4); R.flt.bln = R.per === 'bln' ? R.bln : ''; }
+  function hitungR() { pasangPeriode(); var l = semua().filter(function (r) { return !R.flt.bln || (r.tgl || '').slice(0, 7) === R.flt.bln; }); return { n: l.length, b: l.filter(function (r) { return r.status === 'Diajukan'; }).length, t: R.per === 'th' ? ' di ' + R.th.slice(6) : '' }; }
+  function navTh() { function b(n, t, l) { return '<button type="button" class="icon-btn" data-act="rapat.bln" data-v="' + G.blnTambah(R.bln, n) + '" aria-label="' + l + '">' + t + '</button>'; } return '<div class="harih">' + b(-12, '‹', 'Tahun sebelumnya') + '<div class="harit"><b>Tahun ' + R.th.slice(6) + '</b><span class="muted small">semua bulan</span></div>' + b(12, '›', 'Tahun berikutnya') + '</div>'; }
+  async function riwayat() {
+    var all = semua(), x = R.flt, l = saring(), j = jumlah(l), lw = lewat(all);
+    return { nav: R.per === 'th' ? navTh() : '', tab: G.chips([['th', 'Setahun'], ['bln', 'Per bulan']], R.per, 'rapat.rPer') + '<span class="spacer"></span>' + (G.canEdit() ? '<a class="btn" href="#/rapat">Buat reservasi</a>' : '') + G.btn('Export Excel', 'rapat.excel', { cls: 'primary', dis: !l.length }), isi: '<div class="card card-pad toolbar filt">' + G.filt('rr_f', 'Semua fungsi', G.uniq(all.map(function (r) { return r.fungsi; })).sort(), x.fungsi, 'rapat.rF') +
       G.filt('rr_s', 'Semua status', ['Diajukan', ['lewat', 'Lewat tanggal, belum selesai'], 'Selesai', 'Batal', ['noblanko', 'Blanko belum dibuat'], ['noriil', 'Tanpa data riil']], x.st, 'rapat.rS') +
-      '<input class="input grow" id="rr_q" data-inp="rapat.rQ" placeholder="Cari judul, pemohon, menu…" value="' + esc(x.q) + '">' + G.btn('Export Excel', 'rapat.excel', { cls: 'primary', dis: !l.length }) + '</div>' +
+      '<input class="input grow" id="rr_q" data-inp="rapat.rQ" placeholder="Cari judul, pemohon, menu…" value="' + esc(x.q) + '"></div>' +
       (G.canEdit() && lw.length ? '<div class="note kepala"><span>' + lw.length + ' rapat sudah lewat tanggalnya dan masih Diajukan.</span><span class="fleet-acts">' + G.btn(x.st === 'lewat' ? 'Tampilkan semua' : 'Lihat', 'rapat.rLewat', { cls: 'sm' }) + G.btn('Tandai selesai', 'rapat.rSelesai', { cls: 'sm primary' }) + '</span></div>' : '') +
       '<div class="kpis">' + G.kpi('Reservasi', G.nf(l.length), x.bln ? G.monthName(x.bln) : 'Tahun ' + R.th.slice(6)) + KAT.filter(function (k) { return j[k[0]] || !/Regular/.test(k[0]); }).map(function (k) { return G.kpi(k[0].replace('Paket Buah - Porsi', 'Buah'), G.nf(j[k[0]]), k[1]); }).join('') + '</div>' +
       G.table(['No', 'Tanggal', 'Kegiatan', '#Peserta', 'Pesanan riil', 'Blanko', 'Status'], l.slice(0, R.lim).map(function (r) {
         return { act: 'rapat.buka', id: r.id, cls: 'clickable' + (r.status === 'Batal' ? ' redup' : ''), c: ['<b>' + (r.no || '-') + '</b>', '<span class="nowrap">' + (esc(G.fmtShort(r.tgl)) || G.badge('tanpa tanggal', 'warn')) + '</span>', '<b>' + esc(r.judul) + '</b><div class="small muted">' + esc(r.pemohon + ' · ' + r.fungsi) + '</div>', esc(r.peserta || '-'), '<span class="small">' + (esc(txtRiil(r)) || '<span class="muted">-</span>') + '</span>', '<span class="small">' + (esc(txtBlanko(r)) || G.badge('belum dibuat', 'warn')) + '</span>', G.badge(r.status, stCls(r.status)) + (r.status === 'Batal' && G.canEdit() ? ' ' + G.btn('Hapus', 'rapat.hapus', { cls: 'sm danger', id: r.id }) : '')] };
-      }), 'Tidak ada reservasi yang cocok') + (l.length > R.lim ? '<div class="center" style="padding:14px">' + G.btn('Tampilkan lebih banyak (' + (l.length - R.lim) + ' lagi)', 'rapat.lagi') + '</div>' : '');
+      }), 'Tidak ada reservasi yang cocok') + (l.length > R.lim ? '<div class="center" style="padding:14px">' + G.btn('Tampilkan lebih banyak (' + (l.length - R.lim) + ' lagi)', 'rapat.lagi') + '</div>' : '') };
   }
   function paket(r, x) { var c = x.h ? hitung(x, bulan(r), cara(r), feeOf(r)) : {}; return c.st === 'ok' ? [Math.round(c.v), r.auto ? c.k : ''] : ['', '']; }
   async function excel() {
@@ -397,14 +399,17 @@
     segar: async function () { await muat(); if ($('#rSisi')) $('#rSisi').innerHTML = samping(); },
     hari: function (lama, kini) { isian(); if (R.f && !R.edit && R.f.tglMinta === lama) R.f.tglMinta = kini; }
   });
-  G.routes.rapat = { t: 'Reservasi Tatap Muka', s: 'Form rapat, konsumsi, dan konversi Blanko', need: ['master'], view: view };
-  G.routes['rapat-riwayat'] = { t: 'Riwayat Reservasi', s: 'Rekap reservasi, pesanan riil, dan Blanko', need: ['master'], view: riwayat };
+  G.routes.rapat = { t: 'Rapat Tatap Muka', s: 'Reservasi rapat, konsumsi, dan konversi Blanko', need: ['master'], view: function (v) { G.rsv.ingat('rapat'); return view(v); } };
+  G.routes['rapat-riwayat'] = { t: 'Riwayat Reservasi', s: '', view: function () { location.replace('#/pelayanan-riwayat/rapat'); } };
+  G.rsv.bulan(R, 'rapat');
+  G.rsv.bagian({ id: 'rapat', nama: 'Rapat Tatap Muka', muat: async function () { pasangPeriode(); await Promise.all([muat(), DB.get(R.th)]); }, hitung: hitungR, riwayat: riwayat });
   G.mod.rapat = {
     jatah: jatah, cara: cara, susunan: simulasi, banding: banding,
     // Dipakai Beranda
     muat: muat, semua: terdekat, pukul: pukul, lewat: function () { return lewat(terdekat()); }, selesaiLewat: function () { return selesaikan(lewat(terdekat())); },
     hari: function (t) { return terdekat().filter(function (r) { return r.status !== 'Batal' && r.tgl && r.tgl <= t && (r.tgl2 || r.tgl) >= t; }).sort(function (a, b) { return (a.jam1 || '').localeCompare(b.jam1 || ''); }); },
-    lihatLewat: function () { var l = lewat(terdekat()); R.th = l.length ? fileOf(l[0]) : R.th; R.lim = 60; R.flt = { bln: '', fungsi: '', st: 'lewat', q: '' }; location.hash = '#/rapat-riwayat'; },
+    lihatLewat: function () { var l = lewat(terdekat()); R.per = 'th'; if (l.length) R.bln = l[0].tgl.slice(0, 7); R.lim = 60; R.flt = { bln: '', fungsi: '', st: 'lewat', q: '' }; location.hash = '#/pelayanan-riwayat/rapat'; },
+    bln: function (el) { R.bln = el.getAttribute('data-v'); R.lim = 60; G.render(); }, rPer: function (el) { R.per = el.getAttribute('data-v'); R.lim = 60; G.render(); },
     copy: function (el) { return G.copy(teks(cari(el.getAttribute('data-id'))), 'Reservasi tersalin'); }, teks: teks,
     rLewat: function () { R.flt = { bln: '', fungsi: '', st: R.flt.st === 'lewat' ? '' : 'lewat', q: '' }; R.lim = 60; G.render(); }, rSelesai: function () { return selesaikan(lewat(semua())); },
     KAT: KAT, durasi: durasi, namaBlanko: namaBlanko, konversi: konversi, pagu: pagu, uang: uang, simpan: simpan, excel: excel,
@@ -441,6 +446,6 @@
     pdf1: function (el) { return G.pdf('permohonan', lengkap(cari(el.getAttribute('data-id')))); }, pdf2: function (el) { return G.pdf('konsumsi', lengkap(cari(el.getAttribute('data-id')))); },
     ubahData: function (el) { return mulai(cari(el.getAttribute('data-id'))); }, salin: function (el) { return mulai(cari(el.getAttribute('data-id')), true); },
     hapus: function (el) { return hapus(el.getAttribute('data-id')); }, selesai: function (el) { return status(el.getAttribute('data-id'), 'Selesai'); }, batal: function (el) { return status(el.getAttribute('data-id'), 'Batal'); }, aktif: function (el) { return status(el.getAttribute('data-id'), 'Diajukan'); },
-    rT: function (el) { R.th = el.value; R.flt.bln = ''; G.render(); }, rB: function (el) { R.flt.bln = el.value; R.lim = 60; G.render(); }, rF: function (el) { R.flt.fungsi = el.value; R.lim = 60; G.render(); }, rS: function (el) { R.flt.st = el.value; R.lim = 60; G.render(); }, rQ: function (el) { R.flt.q = el.value; R.lim = 60; G.renderKeep(el); }, lagi: function () { R.lim += 120; G.renderKeep(); }
+    rF: function (el) { R.flt.fungsi = el.value; R.lim = 60; G.render(); }, rS: function (el) { R.flt.st = el.value; R.lim = 60; G.render(); }, rQ: function (el) { R.flt.q = el.value; R.lim = 60; G.renderKeep(el); }, lagi: function () { R.lim += 120; G.renderKeep(); }
   };
 })(typeof self !== 'undefined' ? self : this);
