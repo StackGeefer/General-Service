@@ -459,3 +459,4 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
   .toolbar.filt .select { appearance: none; width: auto; height: auto; padding: 0; border: 0; background: none; color: var(--ink-2); font-weight: 600; }
   .drawer.open { position: static; width: auto; transform: none; box-shadow: none; }
 }
+.pw-cat { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--warn, #b7791f); }

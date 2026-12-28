@@ -111,7 +111,14 @@
       return [Object.keys(o.files).reduce(function (a, k) { return a + (x[0].test(k) ? o.files[k].length : 0); }, 0), x[1]];
     }).concat([[(o.files.master.pekerja || []).length, 'pekerja']]).filter(function (x) { return x[0]; }).map(function (x) { return G.nf(x[0]) + ' ' + x[1]; }).join(', ') || 'pengaturan saja';
   }
-  function cekPw(a, b, kata) { return a.length < Vault.PW_MIN ? 'Password minimal ' + Vault.PW_MIN + ' karakter' : a !== b ? 'Ulangi password belum sama' : Vault.lemah(a, kata) ? 'Password ini mudah ditebak. Hindari nama, tahun, dan kata umum seperti pertamina.' : ''; }
+  function cekPw(a, b) { return a.length < Vault.PW_MIN ? 'Password minimal ' + Vault.PW_MIN + ' karakter' : a !== b ? 'Ulangi password belum sama' : ''; }
+  // Password mudah ditebak tetap diterima (pilihan pemilik), hanya diberi catatan kecil di bawah kolomnya
+  function catatPw(form) {
+    var e = form && form.querySelector('input[autocomplete="new-password"]'); if (!e) return;
+    var kata = [form.getAttribute('data-v') || '', S.user ? S.user.name + ' ' + S.user.username : ''].concat(['lgNama', 'lgUser', 'n_nama', 'n_user'].map(function (id) { var x = form.querySelector('#' + id); return x ? x.value : ''; }));
+    var di = e.closest('.field, .combo') || e, c = form.querySelector('.pw-cat'), ada = e.value.length >= Vault.PW_MIN && Vault.lemah(e.value, kata);
+    if (ada && !c) di.insertAdjacentHTML('afterend', '<small class="pw-cat" role="status">Mudah ditebak, tetapi tetap bisa dipakai.</small>'); else if (!ada && c) c.remove();
+  }
   function pwBaru(id) { return '<span class="combo"><input class="input" type="password" id="' + id + '" autocomplete="new-password" required>' + G.btn('Buatkan', 'app.buatPw', { v: id, title: 'Buat password acak dan salin' }) + '</span>'; }
   async function bacaJson(f) { try { return DB.cekCadangan(JSON.parse(await f.text())); } catch (e) { throw new Error(e instanceof SyntaxError ? 'File ini bukan data General Service.' : e.message); } }
 
@@ -150,14 +157,14 @@
     closeDrawer: function () { return tutupLapis(); }, ulang: function () { DB.reset(); return G.render(); }, muatUlang: function () { location.reload(); },
     lihat: function (el) { var i = el.parentNode.querySelector('input'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; el.classList.toggle('on', on); },
     navigasi: function () { bukaMenu(!$('.sidebar').classList.contains('buka')); },
-    buatPw: function (el) { var e = document.getElementById(el.getAttribute('data-v')); e.type = 'text'; e.value = Vault.acakPw(); return G.copy(e.value, 'Password dibuat dan tersalin. Kirim langsung ke orangnya.'); },
+    buatPw: function (el) { var e = document.getElementById(el.getAttribute('data-v')); e.type = 'text'; e.value = Vault.acakPw(); catatPw(e.form); return G.copy(e.value, 'Password dibuat dan tersalin. Kirim langsung ke orangnya.'); },
     keluar: function () { S.user = null; hapusSesi(); try { sessionStorage.removeItem(ISIAN); } catch (e) { /* abaikan */ } location.reload(); },
     masuk: async function () {
       $('#lgErr').textContent = ''; G.loading('Memeriksa akun…');
       try { var ing = $('#lgRemember').checked, r = await Vault.login(S.users, $('#lgUser').value, $('#lgPw').value); S.user = r.user; S.key = r.key; S.saveKey = r.saveKey; sesi(ing); await masukkan(r); } catch (e) { S.user = null; if ($('#lgErr')) $('#lgErr').textContent = e.message; else G.toast(e.message, true); } finally { G.loading(false); }
     },
     daftar: async function () {
-      var nama = G.val('lgNama'), u = G.val('lgUser'), pw = $('#lgPw').value, er = cekPw(pw, $('#lgPw2').value, [nama, u]), f = $('#lgSeed') && $('#lgSeed').files[0]; $('#lgErr').textContent = er; if (er) return;
+      var nama = G.val('lgNama'), u = G.val('lgUser'), pw = $('#lgPw').value, er = cekPw(pw, $('#lgPw2').value), f = $('#lgSeed') && $('#lgSeed').files[0]; $('#lgErr').textContent = er; if (er) return;
       G.loading('Menyiapkan website…');
       try {
         var seed = root.GS_SEED || (f ? await bacaJson(f) : null); S.key = Vault.newKey(); S.saveKey = Vault.newKey();
@@ -168,15 +175,15 @@
     },
     tema: function (el) { var t = el.getAttribute('data-v'); Store.save('theme', t); G.tema(t); G.render(); },
     gantiPw: async function () {
-      var a = $('#g_lama').value, b = $('#g_baru').value, er = cekPw(b, $('#g_baru2').value, [S.user.name, S.user.username]); if (er) return G.toast(er, true);
+      var a = $('#g_lama').value, b = $('#g_baru').value, er = cekPw(b, $('#g_baru2').value); if (er) return G.toast(er, true);
       return kerja('Mengganti password…', async function () { try { await Vault.login(S.users, S.user.username, a); } catch (e) { throw new Error('Password sekarang salah'); } var ent = await Vault.makeUser(S.user.username, b, S.user.role, S.user.name, S.key, S.saveKey); await DB.saveUsers(function (l) { return l.map(function (u) { return u.id === ent.id ? ent : u; }); }); sesi(!!localStorage.getItem(SESI)); }, 'Password diganti');
     },
     uTambah: async function () {
-      var n = G.val('n_nama'), u = G.val('n_user'), pw = $('#n_pw').value, r = G.val('n_role'), er = cekPw(pw, pw, [n, u]); if (er) return G.toast(er, true); if (/\s/.test(u)) return G.toast('Username tidak boleh memakai spasi', true);
+      var n = G.val('n_nama'), u = G.val('n_user'), pw = $('#n_pw').value, r = G.val('n_role'), er = cekPw(pw, pw); if (er) return G.toast(er, true); if (/\s/.test(u)) return G.toast('Username tidak boleh memakai spasi', true);
       return kerja('Menambah pengguna…', async function () { var ent = await Vault.makeUser(u, pw, r, n, S.key, S.saveKey); await DB.saveUsers(function (l) { if (l.some(function (x) { return x.id === ent.id; })) throw new Error('Username ' + u + ' sudah dipakai'); return l.concat([ent]); }); }, n + ' ditambahkan' + NANTI());
     },
     uReset: function (el) { var p = el.getAttribute('data-v').split('|'); G.drawer('Password baru', esc(p[1]), '<form data-sub="app.uResetSimpan" data-v="' + esc(el.getAttribute('data-v')) + '"><div class="fleet-form">' + G.fld('Password baru', pwBaru('x_pw'), 'wide', 'Minimal ' + Vault.PW_MIN + ' karakter') + '<div class="fleet-actions"><button class="btn primary" type="submit">Simpan</button></div></div></form>'); },
-    uResetSimpan: async function (el) { var p = el.getAttribute('data-v').split('|'), pw = $('#x_pw').value, er = cekPw(pw, pw, [p[0], p[1]]); if (er) return G.toast(er, true); if (await kerja('Menyimpan…', async function () { var ent = await Vault.makeUser(p[0], pw, p[2], p[1], S.key, S.saveKey); await DB.saveUsers(function (l) { return l.map(function (u) { return u.id === ent.id ? ent : u; }); }); }, 'Password ' + p[1] + ' diganti' + NANTI())) G.closeDrawer(); },
+    uResetSimpan: async function (el) { var p = el.getAttribute('data-v').split('|'), pw = $('#x_pw').value, er = cekPw(pw, pw); if (er) return G.toast(er, true); if (await kerja('Menyimpan…', async function () { var ent = await Vault.makeUser(p[0], pw, p[2], p[1], S.key, S.saveKey); await DB.saveUsers(function (l) { return l.map(function (u) { return u.id === ent.id ? ent : u; }); }); }, 'Password ' + p[1] + ' diganti' + NANTI())) G.closeDrawer(); },
     uCabut: async function (el) { var id = el.getAttribute('data-id'), n = el.getAttribute('data-v'); if (await G.ask('Cabut akses ' + n + '?', 'Akun ini tidak bisa masuk lagi. Data yang pernah diinput tetap ada. Bila orangnya sudah pindah, ganti juga token di Koneksi GitHub.', 'Cabut akses', true)) return kerja('Menyimpan…', function () { return DB.saveUsers(function (l) { return l.filter(function (u) { return u.id !== id; }); }); }, 'Akses ' + n + ' dicabut'); },
     menuTambah: function () { $('.menu-list').insertAdjacentHTML('beforeend', menuRow({ id: G.uid('M'), n: '', g: 'Makan', s: '', ke: 'Snack Box' })); G.$$('.menu-list [data-k="n"]').pop().focus(); },
     menu: function () {
@@ -226,10 +233,10 @@
   }
 
   // ---------- Data, hari, dan versi terbaru tanpa memuat ulang halaman ----------
-  var cekT = 0, sedang = false, verT = Date.now(), tglKini = G.today(), VER = root.document && document.currentScript && (document.currentScript.src.match(/\?v=(\w+)/) || [])[1], baruV = false;
+  var cekT = 0, sedang = false, verT = Date.now(), tglKini = G.today(), VER = root.document && document.currentScript && (document.currentScript.src.match(/\?v=(\w+)/) || [])[1], baruV = '', muatT = 0, sentuh = 0;
   function kabar() {
     var a = [], ow = S.user && S.user.role === 'owner';
-    if (baruV) a.push('<div class="note ok kepala"><span>Versi baru website sudah siap. Isian yang belum disimpan tidak hilang.</span>' + G.btn('Muat ulang', 'app.muatUlang', { cls: 'sm primary' }) + '</div>');
+    if (baruV && S.user) a.push('<div class="note ok kepala"><span>Versi baru website sudah siap dan dimuat sendiri begitu Anda selesai mengisi.</span>' + G.btn('Muat ulang', 'app.muatUlang', { cls: 'sm primary' }) + '</div>');
     if (S.mati) a.push('<div class="note warn kepala"><span>Token GitHub tidak berlaku lagi. Data masih bisa dilihat, tetapi belum bisa disimpan' + (ow ? '.' : ' sampai Owner memasang token baru.') + '</span>' + (ow ? '<a class="btn sm" href="#/pengaturan">Pasang token baru</a>' : '') + '</div>');
     $('#kabar').innerHTML = a.join('');
   }
@@ -249,12 +256,25 @@
     var k = G.today(), l = tglKini; if (k === l) return; tglKini = k; Object.keys(FM).forEach(function (f) { FM[f].hari(l, k); });
     if (!terbuka() && !G.adaDraf() && G.route() !== 'pengaturan') G.renderKeep(document.activeElement);
   }
-  // Tab yang dibiarkan terbuka berhari-hari tetap memakai kode lama. Bandingkan dengan yang sedang tayang
-  async function cekVersi() {
-    if (!VER || baruV || Date.now() - verT < 6e5) return; verT = Date.now();
-    try { var r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }), m = r.ok && (await r.text()).match(/js\/app\.js\?v=(\w+)/); if (m && m[1] !== VER) { baruV = true; kabar(); } } catch (e) { /* dicoba lagi nanti */ }
+  /*
+   * Tab yang dibiarkan terbuka tetap memakai kode lama. Bandingkan dengan yang sedang tayang, lalu muat ulang sendiri
+   * seperti web Warehouse. Ditunda selama ada yang diketik, tabel yang belum disimpan, atau jendela yang terbuka.
+   * Isian form tersimpan dan dikembalikan sesudahnya. Tiap versi hanya dimuat ulang sekali, sesudah itu lewat tombol.
+   */
+  async function cekVersi(jeda) {
+    if (!VER || Date.now() - verT < (jeda || 55e3)) return; verT = Date.now();
+    try { var r = await fetch(location.pathname + '?v=' + Date.now(), { cache: 'no-store' }), m = r.ok && (await r.text()).match(/js\/app\.js\?v=(\w+)/); if (m && m[1] > VER) { baruV = m[1]; pakaiBaru(); } } catch (e) { /* dicoba lagi nanti */ }
   }
-  function detak() { if (!S.user) return; hariBaru(); segarkan(); cekVersi(); }
+  function sibuk() {
+    return Date.now() - sentuh < 1e4 || terbuka() || G.adaDraf() || (!(S.user && FM[G.route()]) && G.$$('#view input, #view textarea, #login input').some(function (x) { return !/^(checkbox|radio|file)$/.test(x.type) && x.value !== x.defaultValue; }));
+  }
+  function pakaiBaru() {
+    clearTimeout(muatT); var k = 'gs:muat-' + baruV;
+    try { if (sessionStorage.getItem(k)) return kabar(); if (sibuk()) { kabar(); muatT = setTimeout(pakaiBaru, 5000); return; } sessionStorage.setItem(k, '1'); } catch (e) { return kabar(); }
+    G.toast('Versi baru website tersedia, memuat ulang…'); setTimeout(function () { location.reload(); }, 900);
+  }
+  function detak() { cekVersi(); if (!S.user) return; hariBaru(); segarkan(); }
+  ['pointerdown', 'keydown', 'input'].forEach(function (n) { document.addEventListener(n, function () { sentuh = Date.now(); }, true); });
 
   // ---------- Kejadian: data-act (klik), data-chg (ubah), data-inp (ketik), data-sub (kirim form) ----------
   function kirim(name, el, ev) {
@@ -288,7 +308,7 @@
   }, true);
   document.addEventListener('click', function (e) { var a = e.target.closest('[data-act]'); if (a && a.getAttribute('data-act') && !a.disabled) { if ($('#loading').classList.contains('hidden')) kirim(a.getAttribute('data-act'), a, e); } else if (e.target.id === 'scrim') tutupLapis(); }); // selama masih menyimpan, tombol tidak menerima Enter
   document.addEventListener('change', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-chg'); if (c) kirim(c, e.target, e); });
-  document.addEventListener('input', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-inp'); if (c) kirim(c, e.target, e); });
+  document.addEventListener('input', function (e) { var c = e.target.getAttribute && e.target.getAttribute('data-inp'); if (c) kirim(c, e.target, e); if (e.target.form) catatPw(e.target.form); });
   document.addEventListener('submit', function (e) {
     var s = e.target.getAttribute('data-sub'); if (!s) return; e.preventDefault();
     if (e.target._jalan) return; e.target._jalan = true; // cegah kirim ganda
@@ -320,11 +340,11 @@
   root.addEventListener('hashchange', function () { batalTanya(); if ($('#viewer').innerHTML) G.mod.tko.tutup(); G.closeDrawer(); root.scrollTo(0, 0); G.render(); });
   root.addEventListener('beforeunload', function (e) { if (G.adaDraf()) e.preventDefault(); });
   root.addEventListener('pagehide', simpanIsian);
-  document.addEventListener('visibilitychange', function () { if (document.hidden) simpanIsian(); else detak(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) simpanIsian(); else { cekVersi(5000); detak(); } });
   setInterval(function () { if (!document.hidden) detak(); }, 60000);
 
   G.start = async function () {
-    G.tema(Store.load('theme', 'light'));
+    G.tema(Store.load('theme', 'light')); cekVersi(-1);
     try {
       if (!(root.crypto && crypto.subtle) || !root.CompressionStream) throw new Error('Browser ini terlalu lama. Pakai Chrome, Edge, atau Safari versi terbaru.');
       await DB.boot(); var s = await bacaSesi(); if (s) await masukkan(s); else showLogin();
