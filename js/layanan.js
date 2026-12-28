@@ -157,7 +157,7 @@
       if (!(await G.ask('Ambil ' + a.length + ' paket dari reservasi?', '<p>Tanggal, kegiatan, fungsi, dan jumlah diambil dari Blanko ' + G.monthName(S.bln) + '. Harga terisi bila pesanan riilnya sudah ada harga satuannya. Sisanya diisi sesuai tagihan.</p>', 'Ambil'))) return;
       ch[berkas(S.bln)] = function (l) {
         var ada = {}; l.forEach(function (x) { if (x.rsv) ada[x.rsv + '|' + x.rb] = 1; });
-        return l.concat(a.filter(function (x) { return !ada[x.k]; }).map(function (x) { var n = G.mod.rapat.konversi(x.r.riil, S.bln).nilai[x.b.k], q = x.r.blanko.reduce(function (s, b) { return s + (b.k === x.b.k ? +b.q || 0 : 0); }, 0); return G.cap({ id: G.uid('Y'), bln: S.bln, kat: 'konsumsi', tgl: x.r.tgl, tgl2: x.r.tgl2 || '', keg: x.r.judul, urai: G.mod.rapat.namaBlanko(x.b), fungsi: x.r.fungsi, q: +x.b.q, s: x.b.s, h: n && q ? Math.round(n / q) : 0, rsv: x.r.id, rb: x.i, ket: '' }); }));
+        return l.concat(a.filter(function (x) { return !ada[x.k]; }).map(function (x) { var n = G.mod.rapat.konversi(x.r.riil, S.bln, x.r).nilai[x.b.k], q = x.r.blanko.reduce(function (s, b) { return s + (b.k === x.b.k ? +b.q || 0 : 0); }, 0); return G.cap({ id: G.uid('Y'), bln: S.bln, kat: 'konsumsi', tgl: x.r.tgl, tgl2: x.r.tgl2 || '', keg: x.r.judul, urai: G.mod.rapat.namaBlanko(x.b), fungsi: x.r.fungsi, q: +x.b.q, s: x.b.s, h: n && q ? Math.round(n / q) : 0, rsv: x.r.id, rb: x.i, ket: '' }); }));
       };
       S.cek = ''; return tulis(ch, a.length + ' paket masuk tagihan ' + G.monthName(S.bln));
     },

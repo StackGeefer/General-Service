@@ -87,8 +87,8 @@ tr.redup td, tr.redup td b { color: var(--muted); }
 .item-row .input.num { width: 100%; }
 .item-row .icon-btn { font-size: 20px; line-height: 1; padding: 5px; }
 #rBlanko .note { margin: 4px 0 10px; }
-.konv { margin-bottom: 12px; }
-.konv p { margin: 6px 0 0; }
+.konv { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 10px; margin-bottom: 12px; }
+.konv p { grid-column: 1 / -1; margin: 0; }
 .rinci { margin-bottom: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 2px 12px; }
 .rinci-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px) 130px; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line-2); font-size: 13.5px; }
 .rinci-row:last-child { border-bottom: 0; }
