@@ -44,6 +44,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Alurnya: isi form, **Copy** untuk dikirim ke pelaksana, cetak PDF, lalu tekan **Selesai** dan isi volume atau jumlah yang benar-benar dikerjakan. Yang belum dikerjakan bisa langsung disiapkan untuk tanggal baru.
 - PDF yang tersedia: Surat Perintah Pelaksanaan Pekerjaan, formulir permintaan alat, formulir permintaan konsumsi untuk pantry, SPK bulanan beserta rincian pekerjaannya, dan laporan bulanan.
 - Reservasi yang selesai otomatis masuk rekap bulan itu, menurut tanggal selesainya.
+- Di samping form ada daftar mendatang dengan tombol **Copy** di kiri tiap baris. Yang lewat jadwal dan belum selesai dipisah di bawahnya.
 - **Pakai lagi** membuat reservasi baru dengan isi yang sama untuk tanggal lain. Hasil, catatan, dan nomor suratnya tidak ikut.
 - Riwayat (`#/pelayanan-riwayat/<id>`) dipakai bersama. Isi tiap bagian datang dari `riwayat()` di menunya, dan bulan yang dipilih berlaku untuk semua bagian. Rapat mendaftar lewat `G.rsv.bagian()` karena tidak memakai mesin ini. Alamat lama seperti `#/rapat-riwayat` tetap berfungsi.
 

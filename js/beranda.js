@@ -16,7 +16,7 @@
     return '<button type="button" class="ag" data-act="' + o.act + '"' + (o.id ? ' data-id="' + esc(o.id) + '"' : '') + ' data-v="' + esc(o.v || '') + '"><span class="ag-j">' + jam(o.j) + '</span><span class="ag-i"><b>' + esc(o.judul) + '</b><small>' + esc(o.ket) + '</small></span>' + (o.tanda || '') + '</button>';
   }
   function dKrp(r) { var z = G.mod.krp.akhir(r); return { t: r.tgl, j: r.jam, judul: r.sebut, ket: gab([r.rute, z > r.tgl ? 'sampai ' + G.fmtShort(z) : '', r.driver, r.unit, (r.nopol || '').replace(/ /g, '\u00a0')]), tanda: r.status === 'Selesai' ? G.badge('Selesai', 'ok') : !r.driver ? G.badge('Belum ada driver', 'warn') : G.mod.krp.basi(r).t.length ? G.badge('Perlu disesuaikan', 'warn') : '', act: 'krp.keHari', v: r.tgl }; }
-  function dRapat(r) { return { t: r.tgl, j: r.jam1, judul: r.judul, ket: gab([r.jam2 ? 'sampai ' + jam(r.jam2) : '', r.ruang, r.peserta ? r.peserta + (/^\d+$/.test(r.peserta) ? ' orang' : '') : '', r.pemohon]), tanda: r.status === 'Selesai' ? G.badge('Selesai', 'ok') : '', act: 'rapat.buka', id: r.id }; }
+  function dRapat(r) { return { t: r.tgl, j: r.jam1, judul: r.judul, ket: gab([r.jam2 ? 'sampai ' + jam(r.jam2) : '', r.ruang, G.jmlOrang(r.peserta), r.pemohon]), tanda: r.status === 'Selesai' ? G.badge('Selesai', 'ok') : '', act: 'rapat.buka', id: r.id }; }
   function dKerja(c, r) { var d = c.rinci(r); return { t: r.tgl, j: r.jam, judul: c.kepala(r), ket: gab([d.slice(0, 2).join('; ') + (d.length > 2 ? '; dan ' + (d.length - 2) + ' lainnya' : ''), r.user]), tanda: r.status === 'Selesai' ? G.badge('Selesai', 'ok') : '', act: 'rsv.bukaDari', id: r.id, v: c.id }; }
   function perJam(a, b) { return (a.j || '99').localeCompare(b.j || '99'); }
   function bagian(judul, l, tombol, kosong) {

@@ -180,11 +180,17 @@
         return '<div class="krp-it"><pre' + (baris(r).length > 12 ? ' class="panjang" tabindex="0"' : '') + '>' + esc(blok(c, r, i + 1)) + '</pre><div class="krp-meta small muted">No. ' + r.no + ' ' + lencana(r) + '</div><div class="fleet-acts">' + tombol(c, r, true) + '</div></div>';
       }).join('') + '</div>' : '<p class="muted center" style="margin:28px 0">Belum ada reservasi untuk tanggal ini.</p>') + '</div>';
   }
+  // Semua yang masih terjadwal, seperti Rapat mendatang. Yang lewat jadwal dipisah di bawahnya
   function kartuBuka(c) {
-    var t = c.S.hari, l = semua(c).filter(function (r) { return r.status === 'Terjadwal' && !(r.tgl <= t && akhir(r) >= t); }).sort(urut);
-    return '<div id="rsvBuka">' + (l.length ? '<div class="card card-pad"><h4 class="section-title">Belum selesai di tanggal lain (' + l.length + ')</h4><ul class="lst">' + l.slice(0, 8).map(function (r) {
-      return '<li><span><button type="button" class="linkbtn" data-act="rsv.keHari" data-v="' + r.tgl + '">' + esc(kepala(c, r)) + '</button><div class="small muted">' + esc(G.fmtShort(r.tgl)) + '</div></span>' + (telat(r) ? G.badge('Lewat jadwal', 'warn') : '') + '</li>';
-    }).join('') + '</ul>' + (l.length > 8 ? '<p class="small muted ket2">' + (l.length - 8) + ' lainnya ada di menu Riwayat.</p>' : '') + '</div>' : '') + '</div>';
+    var l = semua(c).filter(function (r) { return r.status === 'Terjadwal'; }).sort(function (a, b) { return (a.tgl + (a.jam || '')).localeCompare(b.tgl + (b.jam || '')) || (a.no || 0) - (b.no || 0); }), lw = l.filter(telat), dt = l.filter(function (r) { return !telat(r); });
+    function isi(a) {
+      return '<div class="fleet-day">' + a.slice(0, 12).map(function (r) {
+        var d = rinci(jn(c, r.jns), r), jd = kepala(c, r);
+        return G.barisDekat({ id: r.id, v: c.id, act: 'rsv.bukaDari', copy: 'rsv.copy', judul: jd, ket: [r.lok, d.slice(0, 2).join('; ') + (d.length > 2 ? '; dan ' + (d.length - 2) + ' lainnya' : ''), peminta(r)].filter(Boolean).join(' · '), tgl: G.fmtShort(r.tgl), tanda: r.prio ? '<br>' + G.badge('Mendesak', 'bad') : '' });
+      }).join('') + '</div>' + (a.length > 12 ? '<p class="small muted ket2">' + (a.length - 12) + ' lainnya ada di menu Riwayat.</p>' : '');
+    }
+    return '<div id="rsvBuka"><div class="card card-pad"><h4 class="section-title">' + esc(c.nama) + ' mendatang (' + dt.length + ')</h4>' + (dt.length ? isi(dt) : '<p class="muted small" style="margin:0">Belum ada reservasi untuk hari ini dan seterusnya.</p>') + '</div>' +
+      (lw.length ? '<div class="card card-pad"><h4 class="section-title">Lewat jadwal, belum selesai (' + lw.length + ')</h4>' + isi(lw) + '</div>' : '') + '</div>';
   }
   function segarSisi(c) { $('#rsvHari').outerHTML = kartuHari(c); $('#rsvBuka').outerHTML = kartuBuka(c); }
   function segarForm(c) { var e = $('#rsvForm'); if (e) G.tukar(e, form(c)); }
@@ -398,7 +404,6 @@
     },
     kosong: function () { var c = C(); bersih(c); c.S.f = baru(c, c.S.f.jns); segarForm(c); }, batalUbah: function () { var c = C(); c.S.edit = null; bersih(c); c.S.f = baru(c); segarForm(c); },
     geser: async function (el) { var c = C(), f = baca(c), ikut = !c.S.edit && f && f.tgl === c.S.hari; c.S.hari = G.addDays(c.S.hari, +el.getAttribute('data-v')); await muat(c); if (ikut && $('#r_tgl')) { $('#r_tgl').value = c.S.hari; segarInfo(c); } segarSisi(c); },
-    keHari: async function (el) { var c = C(); c.S.hari = el.getAttribute('data-v'); await muat(c); segarSisi(c); $('#rsvHari').scrollIntoView({ block: 'nearest' }); },
     copyHari: function () { var c = C(); return G.copy(teks(c, c.S.hari), 'Daftar ' + G.fmtDate(c.S.hari) + ' tersalin'); },
     copy: function (el) { var c = C(), r = satu(c, el.getAttribute('data-id')); return G.copy('Request ' + c.nama + ' ' + G.dmy(r.tgl) + '\n\n' + blok(c, r), 'Reservasi tersalin'); },
     lihat: function (el) { var c = C(); lihat(c, satu(c, el.getAttribute('data-id'))); },
