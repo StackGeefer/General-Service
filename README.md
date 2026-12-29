@@ -8,7 +8,7 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | --- | --- |
 | Beranda | Jadwal hari ini dan besok, yang perlu ditindaklanjuti, 7 hari ke depan, ringkasan bulan ini dan bulan lalu, serta pengingat keamanan data untuk Owner |
 | Kendaraan KRP | Request per tanggal atau lebih dari sehari, tombol **Copy Hari Ini** dan **Copy Besok** beserta daftarnya, peringatan unit rusak, bentrok, dan SIM habis |
-| Riwayat KRP | Daftar dan rekap per bulan atau setahun menurut fungsi, tujuan, kendaraan, dan driver, lengkap ke Excel |
+| Riwayat KRP | Daftar dan rekap per bulan atau setahun menurut fungsi, tujuan, kendaraan, dan driver, lengkap ke Excel. Tombol **Surat Jalan** menerbitkan Surat Perintah Perjalanan dengan nomor otomatis |
 | Data Kendaraan | Kondisi unit, mobil pengganti, dan driver. **Perbarui dari Excel** membaca file kondisi kendaraan dari vendor dan data driver My Trucking. Request mendatang yang kendaraan atau drivernya berubah ditandai di Beranda dan bisa disesuaikan |
 | Layanan Service | Reservasi menurut Kebutuhan Operasional nomor 1-6 di kontrak: makanan dan minuman rapat (membuka Rapat Tatap Muka), pantry kantor dan mess, events, operasional RDP, mess Medan, dan reimbursable cost |
 | Rapat Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko (nilai pesanan ditambah fee, dibagi harga tetap paket di bulan rapatnya), simulasi pembagian ke beberapa paket, snack atau makan siang dari jam rapat menurut matriks SE, dua PDF, pengingat ketentuan SE |
@@ -67,7 +67,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 - Pesan commit dari website hanya berisi nama modul, tanpa nama orang.
 - Jangan pernah commit Excel, file cadangan, atau hasil `tools/satu-file.js` yang memuat data. Isinya tidak terenkripsi.
 - Pengaturan > Cadangan data mengunduh semua data dan memulihkannya. Sebelum dipulihkan, data yang sedang dipakai diunduh dulu sebagai pengaman.
-- Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan. Semuanya bisa ditampilkan lagi. Kecuali Rapat Tatap Muka dan request KRP yang sudah batal atau selesai, yang juga punya tombol **Hapus**.
+- Data tidak dihapus dari tampilan: request dan catatan dibatalkan (bisa dipulihkan), unit, pekerja, area, dan lokasi dinonaktifkan, dokumen diarsipkan. Semuanya bisa ditampilkan lagi. Kecuali Rapat Tatap Muka, yang juga punya tombol **Hapus**, dan request KRP, yang hanya bisa dihapus dan tidak punya status batal. Nomor surat jalan request yang dihapus tidak dipakai lagi (`master.krpNo`).
 - Harga satuan, nilai kontrak, nomor kontrak, dan nama vendor hanya ada di `data/`. Jangan menulisnya di kode, contoh isian, pesan commit, atau PR.
 
 ## Isian dan pembaruan otomatis

@@ -11,7 +11,7 @@
   async function JsPDF() { await G.script('vendor/jspdf.umd.min.js'); return root.jspdf.jsPDF; }
   function logo() {
     return logoP || (logoP = new Promise(function (resolve, reject) {
-      var i = new Image(); i.onload = function () { var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); resolve({ d: c.toDataURL('image/png'), r: i.width / i.height }); };
+      var i = new Image(); i.onload = function () { var c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0); var p = document.createElement('canvas'); p.width = Math.round(i.width * 0.325); p.height = Math.round(i.height * 0.79); p.getContext('2d').drawImage(i, 0, 0); resolve({ d: c.toDataURL('image/png'), r: i.width / i.height, l: p.toDataURL('image/png'), lr: p.width / p.height }); };
       i.onerror = function () { logoP = null; reject(new Error('Logo gagal dimuat')); }; i.src = root.GS_LOGO || 'assets/logo-phr.png';
     }));
   }
@@ -105,10 +105,10 @@
   };
 
   // ---------- Surat pekerjaan, A4 tegak ----------
-  async function buat(file, isi) {
+  async function buat(file, isi, kertas) {
     G.loading('Menyiapkan PDF…');
     try {
-      var J = await JsPDF(), lg = await logo(), d = new J({ unit: 'pt', format: 'a4' }); d.setLineWidth(0.6); d.setFont('helvetica', 'normal'); isi(d, lg);
+      var J = await JsPDF(), lg = await logo(), d = new J(Object.assign({ unit: 'pt', format: 'a4' }, kertas)); d.setLineWidth(0.6); d.setFont('helvetica', 'normal'); isi(d, lg);
       G.download(d.output('blob'), t(file).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', 'PDF diunduh'); return true;
     } catch (e) { G.toast('PDF gagal dibuat. ' + e.message, true); return false; } finally { G.loading(false); }
   }
@@ -159,6 +159,26 @@
       d.rect(L, y, R - L, 158); d.text(t(o.kota || 'Rantau') + ', ' + G.fmtDate(o.minta), L + 8, y + 18); var w = o.setuju ? 150 : 200;
       ttd(d, L + 8, y + 40, w, 'Diajukan oleh,', 'Fungsi Pemohon', o.pemohon, o.jab); if (o.setuju) ttd(d, L + 172, y + 40, w, 'Disetujui oleh,', 'Atasan Fungsi Pemohon', o.setuju, o.setujuj); ttd(d, o.setuju ? L + 336 : L + 290, y + 40, w, 'Diproses oleh,', '', o.proses, o.prosesj);
     });
+  };
+
+  // Surat Perintah Perjalanan KRP, A5 mendatar mengikuti blangko Bagian Angkutan tanpa tabel petugas. Baris Kembali diisi driver.
+  // o: { file, no, th, driver, nopol, unit, untuk, dari, ke, jam, tgl, user, petugas }
+  G.pdfJalan = function (o) {
+    return buat(o.file, function (d, lg) {
+      var L = 24, T = 24, R = 571, B = 396, a = 46, X = 148, V = 156, b = 549, y = 140;
+      d.setLineWidth(1.6); d.rect(L, T, R - L, B - T); d.setLineWidth(0.6); d.addImage(lg.l, 'PNG', a, 40, 40 * lg.lr, 40);
+      tebal(d, 1); d.setFontSize(13); d.text('PERTAMINA EP', a + 40 * lg.lr + 8, 57); d.text('ZONA 1 RANTAU FIELD', a + 40 * lg.lr + 8, 73); d.text('SURAT PERINTAH PERJALANAN', b, 57, { align: 'right' }); d.setFontSize(11); d.text('No. ' + (o.no || '................/' + o.th), b, 73, { align: 'right' }); d.text('BAGIAN ANGKUTAN', a, 112); tebal(d); d.setFontSize(10.8);
+      function label(s, yy) { d.text(s, a, yy); d.text(':', X, yy); }
+      function isi(s, x1, x2, yy) { tebal(d, 1); d.text(s ? wrap(d, s, x2 - x1 - 6, 1) : '', x1 + 3, yy); tebal(d); d.line(x1, yy + 3.5, x2, yy + 3.5); }
+      function waktu(s, j, g) { label(s, y); d.text('Jam :', V, y); isi(j, V + 30, V + 130, y); d.text('tgl :', V + 146, y); isi(g, V + 170, b, y); y += 23; }
+      label('Kepada Pengemudi', y); isi(o.driver, V, b, y); y += 23;
+      label('No. Polisi', y); isi(o.nopol, V, V + 170, y); d.text('No. Armada :', V + 186, y); isi(o.unit, V + 254, b, y); y += 23;
+      tebal(d, 1); var u = wrap(d, o.untuk, b - V - 6, 2); tebal(d); label('Untuk', y); isi(u[0], V, b, y); y += 21; isi(u[1] || '', V, b, y); y += 23;
+      label('Dari', y); isi(o.dari, V, b, y); y += 23; label('Ke', y); isi(o.ke, V, b, y); y += 23;
+      waktu('Berangkat', jam(o.jam) + ' WIB', G.fmtDate(o.tgl)); waktu('Kembali', '', '');
+      function tangan(x, j1, j2, n) { d.text(j1, x, y); d.text(j2, x, y + 13); tebal(d, 1); d.text(n ? wrap(d, n, 200, 1) : '', x, B - 16); tebal(d); d.line(x, B - 12.5, x + 200, B - 12.5); }
+      y += 4; tangan(a, 'Ditandatangani oleh,', 'Si Pemakai', o.user); tangan(b - 200, 'Transportation Staff', 'Jr. Officer Facilities', o.petugas);
+    }, { format: 'a5', orientation: 'landscape' });
   };
 
   // Formulir permintaan alat dan bahan Cleaning Service. o: { file, untuk, vendor, dir, minta, jabMinta, form: { plant, mv, cc, gl, wbs }, baris, ket }
