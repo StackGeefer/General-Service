@@ -355,13 +355,13 @@
     }).sort(function (a, b) { return (b.tgl || '').localeCompare(a.tgl || '') || b.no - a.no; });
   }
   function jumlah(l) { var o = {}; l.forEach(function (r) { if (r.status !== 'Batal') r.blanko.forEach(function (b) { o[b.k] = (o[b.k] || 0) + (+b.q || 0); }); }); return o; }
-  // Bagian Rapat Tatap Muka di menu Riwayat. R.per = 'th' (setahun) atau 'bln', bulannya sama dengan bagian lain
-  function pasangPeriode() { R.bln = R.bln || G.today().slice(0, 7); R.per = R.per || 'th'; R.th = 'rapat-' + R.bln.slice(0, 4); R.flt.bln = R.per === 'bln' ? R.bln : ''; }
+  // Bagian Rapat Tatap Muka di menu Riwayat. R.per = 'bln' (awalnya) atau 'th' (setahun), bulannya sama dengan bagian lain
+  function pasangPeriode() { R.bln = R.bln || G.today().slice(0, 7); R.per = R.per || 'bln'; R.th = 'rapat-' + R.bln.slice(0, 4); R.flt.bln = R.per === 'bln' ? R.bln : ''; }
   function hitungR() { pasangPeriode(); var l = semua().filter(function (r) { return !R.flt.bln || (r.tgl || '').slice(0, 7) === R.flt.bln; }); return { n: l.length, b: l.filter(function (r) { return r.status === 'Diajukan'; }).length, t: R.per === 'th' ? ' di ' + R.th.slice(6) : '' }; }
   function navTh() { function b(n, t, l) { return '<button type="button" class="icon-btn" data-act="rapat.bln" data-v="' + G.blnTambah(R.bln, n) + '" aria-label="' + l + '">' + t + '</button>'; } return '<div class="harih">' + b(-12, '‹', 'Tahun sebelumnya') + '<div class="harit"><b>Tahun ' + R.th.slice(6) + '</b><span class="muted small">semua bulan</span></div>' + b(12, '›', 'Tahun berikutnya') + '</div>'; }
   async function riwayat() {
     var all = semua(), x = R.flt, l = saring(), j = jumlah(l), lw = lewat(all);
-    return { nav: R.per === 'th' ? navTh() : '', tab: G.chips([['th', 'Setahun'], ['bln', 'Per bulan']], R.per, 'rapat.rPer') + '<span class="spacer"></span>' + (G.canEdit() ? '<a class="btn" href="#/rapat">Buat reservasi</a>' : '') + G.btn('Export Excel', 'rapat.excel', { cls: 'primary', dis: !l.length }), isi: '<div class="card card-pad toolbar filt">' + G.filt('rr_f', 'Semua fungsi', G.uniq(all.map(function (r) { return r.fungsi; })).sort(), x.fungsi, 'rapat.rF') +
+    return { nav: R.per === 'th' ? navTh() : '', tab: G.chips([['bln', 'Per bulan'], ['th', 'Setahun']], R.per, 'rapat.rPer') + '<span class="spacer"></span>' + (G.canEdit() ? '<a class="btn" href="#/rapat">Buat reservasi</a>' : '') + G.btn('Export Excel', 'rapat.excel', { cls: 'primary', dis: !l.length }), isi: '<div class="card card-pad toolbar filt">' + G.filt('rr_f', 'Semua fungsi', G.uniq(all.map(function (r) { return r.fungsi; })).sort(), x.fungsi, 'rapat.rF') +
       G.filt('rr_s', 'Semua status', ['Diajukan', ['lewat', 'Lewat tanggal, belum selesai'], 'Selesai', 'Batal', ['noblanko', 'Blanko belum dibuat'], ['noriil', 'Tanpa data riil']], x.st, 'rapat.rS') +
       '<input class="input grow" id="rr_q" data-inp="rapat.rQ" placeholder="Cari judul, pemohon, menu…" value="' + esc(x.q) + '"></div>' +
       (G.canEdit() && lw.length ? '<div class="note kepala"><span>' + lw.length + ' rapat sudah lewat tanggalnya dan masih Diajukan.</span><span class="fleet-acts">' + G.btn(x.st === 'lewat' ? 'Tampilkan semua' : 'Lihat', 'rapat.rLewat', { cls: 'sm' }) + G.btn('Tandai selesai', 'rapat.rSelesai', { cls: 'sm primary' }) + '</span></div>' : '') +
