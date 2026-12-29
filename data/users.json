@@ -52,5 +52,14 @@
   "dk": "7EIFcFkaBTsNLlYxIboz8dgnaCCyRxNmCLOGla09zOcCleqeiIyCBahtvuapfcKd7jzqYbTkADkYzdC/",
   "nm": "GSK1.IKyvaquEkIc1oJZrLTx7k3fNRkt8Y20LAFhRC7cKHCrgxxWGJ7eWBrmMzLNKd0QDZdM4RTTyregvING9dQPgr89zjS8=",
   "sk": "/jg0nW9UR81BSY0PSUReNrXuToRb/G6zonbRJiYCvgLO4+fykJNpRtu8RNPGufNJrfo8+Sb9DCabnWbY"
+ },
+ {
+  "id": "ecb6ca039bac538020ac871948d8f3300d17f5d07d784c8ef01243346dfc058e",
+  "role": "admin",
+  "salt": "YGqo3FEd/dHDbWWsUMpH+g==",
+  "it": 600000,
+  "dk": "g7wXq8NK6vdacEQI+j79V2UPr/5pvTMSZxm8lU1MMXXI8AG1DXKpa7fvbqiE8OoWfwV2zoCylbaRY4uP",
+  "nm": "GSK1.RXanHs1G78VfWrkhkaHTih+JOTBnvULmbwyt+E4bOM62LcVpLuecgiVjqg5ADvXPDO4x19kabF2LtIe7TXWZjO/kFL8=",
+  "sk": "FIVqFdgabojVD+R/g/hEkUXiexjwy8E9ndflBgfVR07keKn6luK75NMgE3y1O+d4DNB++EHWYAS+xDyo"
  }
 ]
