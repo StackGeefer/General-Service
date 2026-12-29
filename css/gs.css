@@ -118,6 +118,10 @@ tr.redup td, tr.redup td b { color: var(--muted); }
 
 /* Reservasi pekerjaan: jenis, baris rincian, dan pilihan lokasi */
 .jenis { margin-bottom: 16px; }
+.jenis2 { margin-top: 10px; padding-left: 12px; border-left: 3px solid var(--line); }
+.jenis-t { margin: 0 0 14px; font-size: 15px; }
+.lipat > summary { cursor: pointer; font-weight: 700; font-size: 13px; color: var(--ink-2); padding: 10px 0; }
+.lipat[open] > summary { margin-bottom: 6px; }
 .chip-toggle.lain { display: inline-flex; align-items: center; border-style: dashed; color: var(--brand); text-decoration: none; }
 .baris { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)) 32px; gap: 8px; align-items: center; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line-2); }
 .baris > [data-k] { grid-column: span var(--w); }

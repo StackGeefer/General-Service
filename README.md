@@ -10,9 +10,9 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | Kendaraan KRP | Request per tanggal atau lebih dari sehari, tombol **Copy Hari Ini** dan **Copy Besok** beserta daftarnya, peringatan unit rusak, bentrok, dan SIM habis |
 | Riwayat KRP | Daftar dan rekap per bulan atau setahun menurut fungsi, tujuan, kendaraan, dan driver, lengkap ke Excel |
 | Data Kendaraan | Kondisi unit, mobil pengganti, dan driver. **Perbarui dari Excel** membaca file kondisi kendaraan dari vendor dan data driver My Trucking. Request mendatang yang kendaraan atau drivernya berubah ditandai di Beranda dan bisa disesuaikan |
-| Layanan Service | Reservasi pantry, event, LPG rumah dinas, perlengkapan, kirim surat, karangan bunga, mess, dan mobilisasi |
+| Layanan Service | Reservasi menurut Kebutuhan Operasional nomor 1-6 di kontrak: makanan dan minuman rapat (membuka Rapat Tatap Muka), pantry kantor dan mess, events, operasional RDP, mess Medan, dan reimbursable cost |
 | Rapat Tatap Muka | Pesanan riil dengan harga satuan, konversi otomatis ke paket Blanko (nilai pesanan ditambah fee, dibagi harga tetap paket di bulan rapatnya), simulasi pembagian ke beberapa paket, snack atau makan siang dari jam rapat menurut matriks SE, dua PDF, pengingat ketentuan SE |
-| Listrik dan AC | Reservasi perbaikan dan pemasangan per lokasi, unit AC dipilih dari data AC, Surat Perintah, dan hasil pekerjaan. Ikut tampil di Daftar RDP |
+| Listrik dan AC | Permohonan perbaikan atau penambahan (dipilih lebih dulu) per lokasi, unit AC dipilih dari data AC, PDF Form Permohonan seperti rapat, dan hasil pekerjaan. Penambahan AC yang selesai otomatis masuk ke data AC. Ikut tampil di Daftar RDP |
 | Riwayat | Riwayat dan rekap semua reservasi, satu bagian untuk tiap menu: Layanan Service (dengan rekap tagihan), Rapat Tatap Muka (setahun atau per bulan), Listrik dan AC |
 | Daftar RDP | Data rumah, checklist fasilitas wajib menurut PRL penghuni (SK GM, hanya pekerja), barang di luar SK GM, unit AC per rumah atau kantor, dan request perbaikan sipil |
 | Cleaning Service dan Babat (disembunyikan) | Reservasi kebersihan, permintaan alat, babat rumput, angkut sampah, dan tebang pohon, beserta rekap bulanannya |
@@ -42,7 +42,7 @@ Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya 
 
 - Layanan Service, Listrik dan AC, Cleaning Service, dan Babat memakai satu mesin, `js/reservasi.js`. Tiap menu hanya mendaftarkan jenis pekerjaan dan isiannya.
 - Alurnya: isi form, **Copy** untuk dikirim ke pelaksana, cetak PDF, lalu tekan **Selesai** dan isi volume atau jumlah yang benar-benar dikerjakan. Yang belum dikerjakan bisa langsung disiapkan untuk tanggal baru.
-- PDF yang tersedia: Surat Perintah Pelaksanaan Pekerjaan, formulir permintaan alat, formulir permintaan konsumsi untuk pantry, SPK bulanan beserta rincian pekerjaannya, dan laporan bulanan.
+- PDF yang tersedia: Form Permohonan untuk Listrik dan AC, Surat Perintah Pelaksanaan Pekerjaan, formulir permintaan alat, formulir permintaan konsumsi untuk pantry, SPK bulanan beserta rincian pekerjaannya, dan laporan bulanan.
 - Reservasi yang selesai otomatis masuk rekap bulan itu, menurut tanggal selesainya.
 - Di samping form ada daftar mendatang dengan tombol **Copy** di kiri tiap baris. Yang lewat jadwal dan belum selesai dipisah di bawahnya.
 - **Pakai lagi** membuat reservasi baru dengan isi yang sama untuk tanggal lain. Hasil, catatan, dan nomor suratnya tidak ikut.
