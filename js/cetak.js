@@ -1,6 +1,7 @@
 /*
  * Cetak: PDF reservasi, surat pekerjaan, laporan bertabel, dan export Excel.
  *  - Form Permohonan     : susunan mengikuti lampiran SE rapat tatap muka (Rev02-15012025), isi konsumsi = hasil konversi (Blanko).
+ *  - Permohonan pekerjaan : Listrik dan AC, susunannya sama dengan Form Permohonan.
  *  - Permintaan Konsumsi : susunan mengikuti "Formulir Permintaan Konsumsi" Rantau Field, isi konsumsi = pesanan riil.
  *  - Surat Perintah, Permintaan Alat, SPK, dan Rincian Pekerjaan : susunan mengikuti lampiran tagihan Layanan Service, Cleaning Service, dan Babat.
  */
@@ -135,6 +136,28 @@
       y += 14; muat(116); d.line(L, y, R, y); y += 20; d.setFontSize(9.5);
       ttd(d, a, y, 220, 'Pelaksana,', o.vendor, '', ''); d.text('.'.repeat(44), a, y + 72); ttd(d, 360, y, b - 360, 'User,', o.jab, o.was, ''); akhir.push(y + 86);
       var n = d.getNumberOfPages(); for (var i = 1; i <= n; i++) { d.setPage(i); d.rect(L, T, R - L, akhir[i - 1] - T); if (n > 1) { d.setFontSize(7.5); d.text('Halaman ' + i + ' dari ' + n, R, 812, { align: 'right' }); } }
+    });
+  };
+
+  // Form Permohonan pekerjaan, susunannya mengikuti Form Permohonan rapat.
+  // o: { file, judul, no, minta, kepada, dari, perihal, kota, rinci: [[label, isi]], mendesak, beban: [[label, isi]], baris: [[pekerjaan, jumlah]], ket, pemohon, jab, setuju, setujuj, proses, prosesj }
+  G.pdfMohon = function (o) {
+    return buat(o.file, function (d, lg) {
+      var L = 54, R = 545, X = 146, B = 800, y;
+      d.addImage(lg.d, 'PNG', R - 112, 44, 112, 112 / lg.r); tebal(d, 1); d.setFontSize(11.5); d.text(wrap(d, 'FORM PERMOHONAN ' + o.judul.toUpperCase(), 360, 1), L, 58); d.setFontSize(10); d.text('DI LINGKUNGAN KANTOR DAN RUMAH DINAS', L, 72); d.text('PT. PERTAMINA HULU ROKAN ZONA 1 / FIELD / WILAYAH KERJA', L, 85); tebal(d);
+      d.setFontSize(8.5); d.text('No. Reservasi: ' + o.no, R, 104, { align: 'right' }); d.setFontSize(9.8); y = 108;
+      [['Tanggal', G.fmtDate(o.minta)], ['Kepada', o.kepada], ['Dari', o.dari]].forEach(function (a) { d.text(a[0], L, y); d.text(wrap(d, ': ' + (a[1] || '-'), R - 100, 1), 100, y); y += 14; });
+      y -= 6; d.line(L, y, R, y); d.line(L, y + 1.8, R, y + 1.8); y += 20; d.text('Perihal', L, y); d.text(wrap(d, ': ' + (o.perihal || '-'), R - 100, 1), 100, y); y += 26; d.text('Dengan ini mengajukan permohonan dengan rincian :', L, y); y += 22;
+      function isi(a) { d.text(a[0], L, y); d.text(':', X, y); var w = wrap(d, a[1], R - X - 8, 3); d.text(w, X + 6, y); y += 12 * (w.length - 1) + 16.5; }
+      o.rinci.forEach(isi); d.text('Prioritas', L, y); d.text(':', X, y); cek(d, X + 6, y, !o.mendesak, 'Biasa'); cek(d, X + 94, y, o.mendesak, 'Mendesak'); y += 16.5; o.beban.forEach(isi);
+      y += 8; d.text('Pekerjaan yang diminta :', L, y); y += 7;
+      var x = [L, L + 30, R - 100, R];
+      function baris(r, tb) { tebal(d, tb); var w = wrap(d, r[1], x[2] - x[1] - 12), h = w.length * 11.5 + 7; if (y + h > B) { d.addPage(); y = 54; } [0, 1, 2].forEach(function (i) { d.rect(x[i], y, x[i + 1] - x[i], h); }); sel(d, t(r[0]), x[0], x[1], y + 12.6, 'c'); d.text(w, x[1] + 6, y + 12.6); sel(d, t(r[2]), x[2], x[3], y + 12.6, 'c'); tebal(d); y += h; }
+      baris(['No.', 'Pekerjaan / material', 'Jumlah'], 1); o.baris.forEach(function (r, i) { baris([i + 1, r[0], r[1]]); });
+      var ct = o.ket ? wrap(d, 'Catatan: ' + o.ket, R - L - 16, 3) : [], hc = ct.length ? ct.length * 12 + 10 : 0; if (y + hc + 158 > B) { d.addPage(); y = 54; }
+      if (hc) { d.rect(L, y, R - L, hc); d.text(ct, L + 8, y + 14); y += hc; }
+      d.rect(L, y, R - L, 158); d.text(t(o.kota || 'Rantau') + ', ' + G.fmtDate(o.minta), L + 8, y + 18); var w = o.setuju ? 150 : 200;
+      ttd(d, L + 8, y + 40, w, 'Diajukan oleh,', 'Fungsi Pemohon', o.pemohon, o.jab); if (o.setuju) ttd(d, L + 172, y + 40, w, 'Disetujui oleh,', 'Atasan Fungsi Pemohon', o.setuju, o.setujuj); ttd(d, o.setuju ? L + 336 : L + 290, y + 40, w, 'Diproses oleh,', '', o.proses, o.prosesj);
     });
   };
 
