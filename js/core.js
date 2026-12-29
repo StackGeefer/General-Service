@@ -30,6 +30,13 @@
   G.stampTxt = function (t) { if (!t) return ''; var d = new Date(t); return G.fmtShort(iso(d)) + ' ' + p2(d.getHours()) + '.' + p2(d.getMinutes()); };
   G.hp = function (s) { var n = String(s || '').replace(/\D/g, '').replace(/^62/, '0'); return n ? n.replace(/^(\d{4})(\d{3,4})(\d*)$/, function (m, a, b, c) { return a + '-' + b + (c ? '-' + c : ''); }) : ''; };
 
+  G.jmlOrang = function (n) { return n ? n + (/^\d+$/.test(n) ? ' orang' : '') : ''; };
+  // Satu baris jadwal di samping form: Copy langsung di kiri, judulnya membuka rincian
+  G.barisDekat = function (o) {
+    return '<div class="fleet-day-row dkt">' + G.btn('Copy', o.copy, { cls: 'sm', id: o.id, title: 'Copy ' + o.judul }) +
+      '<button type="button" class="rowbtn" data-act="' + o.act + '" data-id="' + G.esc(o.id) + '"' + (o.v ? ' data-v="' + o.v + '"' : '') + '><span><b>' + G.esc(o.judul) + '</b><br><span class="small muted">' + G.esc(o.ket) + '</span></span><span class="small nowrap">' + G.esc(o.tgl) + (o.tanda || '') + '</span></button></div>';
+  };
+
   // ---------- Elemen form ----------
   G.fld = function (label, html, cls, hint) { return '<label class="fleet-fld ' + (cls || '') + '"><span>' + label + '</span>' + html + (hint ? '<small class="muted">' + hint + '</small>' : '') + '</label>'; };
   G.inp = function (id, val, o) {

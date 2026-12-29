@@ -182,7 +182,7 @@
   function teks(r) {
     var p = r.riil.map(function (x) { return ' - ' + x.n + (x.ket ? ' ' + x.ket : '') + ', ' + G.nf(x.q) + ' ' + x.s + (x.w ? ' (' + x.w + ')' : ''); }), fs = [r.infocus ? 'Infocus & Screen' : '', r.vip ? 'VIP Arrangement' : '', r.lain].filter(Boolean).join(', ');
     return 'Reservasi Tatap Muka' + (r.no ? ' No. ' + r.no : '') + '\nTgl ' + G.dmy(r.tgl) + (r.tgl2 ? ' sd ' + G.dmy(r.tgl2) : '') + (r.jam1 ? ' Pukul ' + pukul(r) + ' wib' : '') + '\n\n' +
-      [['Kegiatan', r.judul], ['Ruang', [r.ruang, r.layout].filter(Boolean).join(', ')], ['Peserta', r.peserta && r.peserta + (/^\d+$/.test(r.peserta) ? ' orang' : '')], ['Pemohon', r.pemohon + (r.fungsi ? ' (' + r.fungsi + ')' : '')], ['Fasilitas', fs], ['Catatan', r.catatan]].filter(function (a) { return a[1]; }).map(function (a) { return a[0] + ' : ' + a[1]; }).join('\n') +
+      [['Kegiatan', r.judul], ['Ruang', [r.ruang, r.layout].filter(Boolean).join(', ')], ['Peserta', G.jmlOrang(r.peserta)], ['Pemohon', r.pemohon + (r.fungsi ? ' (' + r.fungsi + ')' : '')], ['Fasilitas', fs], ['Catatan', r.catatan]].filter(function (a) { return a[1]; }).map(function (a) { return a[0] + ' : ' + a[1]; }).join('\n') +
       (p.length ? '\n\nPesanan :\n' + p.join('\n') : '');
   }
 
@@ -255,9 +255,9 @@
       '<div class="toolbar formfoot"><button class="btn primary" type="submit">' + (R.edit ? 'Simpan perubahan' : 'Simpan reservasi') + '</button>' + G.btn(R.edit ? 'Batal ubah' : 'Kosongkan', 'rapat.kosong', { cls: 'ghost' }) + '</div></form>';
   }
   function samping() {
-    var hari = G.today(), l = terdekat().filter(function (r) { return r.status !== 'Batal' && (r.tgl2 || r.tgl) >= hari; }).sort(function (a, b) { return a.tgl.localeCompare(b.tgl); });
+    var hari = G.today(), l = terdekat().filter(function (r) { return r.status !== 'Batal' && (r.tgl2 || r.tgl) >= hari; }).sort(function (a, b) { return (a.tgl + a.jam1).localeCompare(b.tgl + b.jam1); });
     return '<div class="card card-pad"><h4 class="section-title">Ketentuan SE</h4><div id="rAturan">' + aturan(R.f) + '</div></div>' +
-      '<div class="card card-pad"><h4 class="section-title">Rapat mendatang (' + l.length + ')</h4>' + (l.length ? '<div class="fleet-day">' + l.slice(0, 12).map(function (r) { return '<button type="button" class="fleet-day-row rowbtn" data-act="rapat.buka" data-id="' + esc(r.id) + '"><span><b>' + esc(r.judul) + '</b><br><span class="small muted">' + esc(r.pemohon + ' · ' + r.peserta + ' orang') + '</span></span><span class="small nowrap">' + esc(G.fmtShort(r.tgl)) + '</span></button>'; }).join('') + '</div>' : '<p class="muted small" style="margin:0">Belum ada reservasi untuk hari ini dan seterusnya.</p>') + '</div>';
+      '<div class="card card-pad"><h4 class="section-title">Rapat mendatang (' + l.length + ')</h4>' + (l.length ? '<div class="fleet-day">' + l.slice(0, 12).map(function (r) { return G.barisDekat({ id: r.id, act: 'rapat.buka', copy: 'rapat.copy', judul: r.judul, ket: [r.pemohon, G.jmlOrang(r.peserta)].filter(Boolean).join(' · '), tgl: G.fmtShort(r.tgl) }); }).join('') + '</div>' : '<p class="muted small" style="margin:0">Belum ada reservasi untuk hari ini dan seterusnya.</p>') + '</div>';
   }
   async function view(v) {
     await muat(); R.f = R.f || baru();

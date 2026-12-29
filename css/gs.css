@@ -81,6 +81,11 @@ tr.redup td, tr.redup td b { color: var(--muted); }
 .krp-it .fleet-acts { justify-content: flex-start; }
 .rowbtn { background: none; border: 0; border-bottom: 1px solid var(--line); width: 100%; text-align: left; cursor: pointer; }
 .rowbtn:hover b { color: var(--brand); }
+.dkt { align-items: center; }
+.dkt > .btn { flex: none; }
+.dkt .rowbtn { display: flex; justify-content: space-between; gap: 10px; flex: 1; min-width: 0; padding: 0; border: 0; color: inherit; font: inherit; }
+.dkt .rowbtn > .nowrap { text-align: right; }
+#rsvBuka > .card + .card { margin-top: 16px; }
 
 /* Baris konsumsi & menu */
 .item-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) 30px; gap: 8px; margin-bottom: 8px; align-items: center; }
