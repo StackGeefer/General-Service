@@ -1,5 +1,6 @@
 /*
  * Listrik dan AC: reservasi perbaikan dan pemasangan listrik serta AC, memakai mesin js/reservasi.js.
+ *  - listrik-daftar         : daftar pekerjaan kedua kontrak (terenkripsi) [{ id, jns, g: kelompok, n, s: satuan, h: harga satuan, sf: jenis permintaan (khusus AC), pk }]
  *  - reservasi-listrik-YYYY : lok = alamat rumah dinas atau nama kantor, b[].i = unit AC (data ac)
  *  - Penambahan AC yang selesai masuk ke data ac: b[].pk = ukurannya, unitnya ditandai rsv = id reservasi
  * Reservasinya ikut tampil di Daftar RDP lewat G.mod.listrik.kerja(). Request lama sebelum menu ini ada di kerja-YYYY (js/rdp.js).
@@ -8,12 +9,28 @@
   'use strict';
   var G = root.GS, esc = G.esc, S = { bln: '' };
   // Pekerjaan rutin tidak mengubah kondisi unit AC. Selain itu, unitnya Rusak sampai pekerjaannya selesai
-  var RUTIN = /^(cuci|servis|service|pasang|bongkar|pindah|relokasi|cek|periksa|tes)/i;
+  var RUTIN = /^(cuci|servis|service|buka|tutup|pasang|pemasangan|selang|bongkar|pindah|relokasi|cek|periksa|tes)|kulkas/i;
+  // Untuk peminta yang belum tahu pekerjaan persisnya. Tidak ada di kontrak, jadi tanpa harga
+  var UMUM = 'Umum, di luar daftar kontrak', KELUHAN = {
+    listrik: { Perbaikan: ['Listrik padam', 'Lampu mati', 'Stop kontak rusak', 'Saklar rusak', 'MCB sering turun', 'Kabel atau instalasi rusak'], Penambahan: ['Pasang panel box', 'Tambah daya'] },
+    ac: { Perbaikan: ['AC tidak dingin', 'AC mati', 'AC menetes', 'AC berisik', 'Cuci AC', 'Pindah AC'], Penambahan: [] }
+  };
+  // Daftar untuk jenis permintaan yang dipilih. semua = tanpa disaring, untuk mengenali satuan dan harga baris yang sudah dicentang
+  function daftar(jns, semua) {
+    var s = (R.form() || {}).sft, kl = KELUHAN[jns], l = (DB.peek('listrik-daftar') || []).filter(function (x) { return x.jns === jns && x.aktif !== false && (semua || !x.sf || x.sf === 'Keduanya' || x.sf === s); });
+    if (s === 'Penambahan') l = l.filter(function (x) { return x.sf === s; }).concat(l.filter(function (x) { return x.sf !== s; }));
+    return l.concat((semua ? kl.Perbaikan.concat(kl.Penambahan) : kl[s] || []).map(function (n) { return { id: 'u-' + n, jns: jns, g: UMUM, n: n, s: jns === 'ac' ? 'Unit' : 'Titik' }; }));
+  }
+  // Unit untuk pekerjaan yang baru dicentang: sama dengan baris sebelumnya, atau satu-satunya AC di lokasi itu
+  function unitAwal(f, x) {
+    var l = f.lok ? rdp().acDi(f.lok) : [], t = f.b.map(function (z) { return z.i; }).filter(Boolean).pop() || f.iAwal || (l.length === 1 ? l[0].id : '');
+    return f.sft !== 'Perbaikan' || /kulkas/i.test(x.n) || !l.some(function (u) { return u.id === t; }) ? '' : t;
+  }
 
   function rdp() { return G.mod.rdp; }
   function tempat() { return G.uniq(rdp().rumah().map(function (h) { return h.alamat; }).concat(rdp().acAktif().filter(function (a) { return !a.rdp; }).map(function (a) { return a.lokasi; }))); }
   function unit(x) { return x.i ? rdp().unitAc(x.i) : null; }
-  function ukuran(x) { return unit(x) ? '(' + unitTxt(x) + ')' : x.pk ? '(' + x.pk + ' PK)' : ''; }
+  function ukuran(x) { return unit(x) ? '(' + unitTxt(x) + ')' : x.pk && !/\bPK\b/.test(x.n) ? '(' + x.pk + ' PK)' : ''; }
   function unitTxt(x) { var a = unit(x); return a ? rdp().acNama(a) : ''; }
   // Pilihan unit AC di lokasi yang sedang diisi
   function pilihUnit(v) {
@@ -42,33 +59,33 @@
     };
   }
   function judul(apa) { return function (r) { return (r.sft || 'Pekerjaan') + ' ' + apa; }; }
-  // saran: { Perbaikan: [...], Penambahan: [...] }
-  function jenis(o, saran, unitK) {
-    return Object.assign({ tambah: 'Tambah pekerjaan', barisT: 'Pekerjaan dan material', lok: 'Lokasi', lokPh: 'Ketik alamat rumah dinas atau nama kantor', lokWajib: true, saranLok: tempat, jam: true, prio: true, pic: 'Pelaksana', mohon: true, sft: ['Perbaikan', 'Penambahan'], pdf: function (r, d) { return R.mohon(r, d); },
-      kolom: [{ k: 'n', t: 'Pekerjaan', w: unitK ? 6 : 3, hp: 6, wajib: true, saran: function () { return saran[(R.form() || {}).sft] || []; } }].concat(unitK || [], [{ k: 'q', t: 'Jumlah', w: 1, hp: 2, num: true }, { k: 's', t: 'Satuan', w: 2, hp: 3, saran: ['Unit', 'Titik', 'Meter', 'Set', 'Buah'] }]) }, o);
+  function jenis(o, unitK) {
+    return Object.assign({ tambah: '+ Tulis sendiri', barisT: 'Pekerjaan yang diminta', katalogT: 'Pilih pekerjaan', katalogKosong: 'Belum ada pekerjaan dipilih.', katalog: function (semua) { return daftar(o.k, semua); }, harga: true, lokDulu: true, lok: 'Lokasi', lokPh: 'Ketik alamat rumah dinas atau nama kantor', lokWajib: true, saranLok: tempat, jam: true, prio: true, pic: 'Pelaksana', mohon: true, sft: ['Perbaikan', 'Penambahan'], pdf: function (r, d) { return R.mohon(r, d); },
+      kolom: [{ k: 'n', t: 'Pekerjaan', w: 6, hp: 5, wajib: true, saran: function () { return daftar(o.k).map(function (x) { return x.n; }); } }].concat(unitK || [], [{ k: 'lk', t: o.k === 'ac' ? 'Ruangan, mis. kamar depan' : 'Bagian atau ruangan, mis. kamar depan', w: unitK ? 3 : 6, hp: 6 }, { k: 'q', t: 'Jumlah', w: 2, num: true }, { k: 's', t: 'Satuan', w: 2, saran: ['Unit', 'Titik', 'm', 'set', 'Pcs'] }, { k: 'h', t: 'Harga satuan', w: 2, num: true }]) }, o);
   }
   var R = G.rsv.daftar({
-    id: 'listrik', nama: 'Listrik dan AC', ket: 'Permohonan perbaikan dan pemasangan listrik serta AC', data: ['rdp', 'ac'], perlu: ['rdp', 'ac'], area: [], atur: atur, tanpaSpk: true,
+    id: 'listrik', nama: 'Listrik dan AC', ket: 'Permohonan perbaikan dan pemasangan listrik serta AC', data: ['rdp', 'ac', 'listrik-daftar'], perlu: ['rdp', 'ac'], area: [], atur: atur, tanpaSpk: true,
     jenis: [
-      jenis({ k: 'listrik', t: 'Listrik', kepala: judul('listrik'), baru: { q: 1, s: 'Titik' } }, { Perbaikan: ['Perbaikan lampu', 'Ganti lampu', 'Perbaikan stop kontak', 'Perbaikan saklar', 'Perbaikan MCB', 'Perbaikan instalasi', 'Listrik padam'], Penambahan: ['Pasang panel box', 'Pasang stop kontak', 'Pasang lampu', 'Pasang saklar', 'Pasang instalasi baru', 'Tambah daya'] }),
-      jenis({ k: 'ac', t: 'AC', kepala: judul('AC'), baru: { q: 1, s: 'Unit', pk: '1' }, ukuran: ukuran, txt: function (x, q) { return (x.n + ' ' + ukuran(x)).trim() + ', ' + G.nf(q) + ' ' + (x.s || ''); },
+      jenis({ k: 'listrik', t: 'Listrik', kepala: judul('listrik'), cariPh: 'Cari, mis. lampu, saklar, kabel, MCB…', baru: { q: 1 } }),
+      jenis({ k: 'ac', t: 'AC', kepala: judul('AC'), cariPh: 'Cari, mis. gas, compressor, remote…', baru: { q: 1 }, isiBaru: function (f, x) { return { i: unitAwal(f, x), pk: x.pk || '' }; }, ukuran: ukuran, txt: function (x, q) { return (x.n + ' ' + ukuran(x)).trim() + ', ' + G.nf(q) + ' ' + (x.s || '') + (x.lk ? ', ' + x.lk : ''); },
         // Unit dari lokasi sebelumnya dilepas saat lokasinya diganti
         lokUbah: function (f) { var l = rdp().acDi(f.lok); f.b.forEach(function (x) { if (x.i && !l.some(function (u) { return u.id === x.i; })) x.i = ''; }); } },
-        { Perbaikan: ['Cuci AC', 'AC tidak dingin', 'AC mati', 'AC menetes', 'Isi freon', 'Perbaikan AC', 'Bongkar AC', 'Pindah AC'], Penambahan: ['Pasang AC baru', 'Tambah unit AC'] }, [{ k: 'i', t: 'Unit AC', w: 3, hp: 6, o: pilihUnit, bila: 'Perbaikan' }, { k: 'pk', t: 'PK', w: 2, hp: 6, o: pilihPk, bila: 'Penambahan' }])
+        [{ k: 'i', t: 'Unit AC', w: 3, hp: 6, o: pilihUnit, bila: 'Perbaikan' }, { k: 'pk', t: 'PK', w: 3, hp: 6, o: pilihPk, bila: 'Penambahan' }])
     ],
     lokasi: function () { return []; },
     info: function (f) {
-      var h = rdp().rumah().filter(function (z) { return z.alamat === f.lok; })[0], l = f.lok ? rdp().acDi(f.lok) : [], a = [], n = berubah(Object.assign({ status: 'Terjadwal' }, f)).length;
+      var h = rdp().rumah().filter(function (z) { return z.alamat === f.lok; })[0], l = f.lok ? rdp().acDi(f.lok) : [], a = [], buka = f.lok ? R.semua().filter(function (r) { return r.lok === f.lok && r.jns === f.jns && r.id !== f.id && r.status === 'Terjadwal'; }) : [], n = berubah(Object.assign({ status: 'Terjadwal' }, f)).length;
       if (h) a.push(h.nama ? 'Penghuni ' + h.nama + (h.status ? ', ' + h.status : '') : 'Rumah ini tercatat kosong');
       if (f.jns === 'ac' && f.lok) a.push(l.length ? l.length + ' AC tercatat di lokasi ini' : 'Belum ada AC tercatat di lokasi ini');
       var bu = unitBaru(Object.assign({ status: 'Terjadwal' }, f)).length; if (bu) a.push(bu + ' AC baru masuk ke Data AC di lokasi ini sesudah pekerjaannya selesai');
       if (n) a.push(n + ' unit ditandai Rusak sampai pekerjaannya selesai');
+      if (buka.length) a.push('Masih ada ' + buka.length + ' permohonan ' + (f.jns === 'ac' ? 'AC' : 'listrik') + ' yang belum selesai di lokasi ini (No. ' + buka.map(function (r) { return r.no; }).join(', ') + ')');
       return a.length ? '<div class="note">' + a.map(function (s) { return esc(s) + '.'; }).join(' ') + '</div>' : '';
     },
     ikut: function (r) { var u = berubah(r), t = catatBaru(r); return t ? { ac: t } : u.length ? { ac: function (l) { return u.reduce(function (a, z) { return rdp().ubahKondisiAc(z[0], z[1])(a); }, l); } } : {}; },
     riwayat: async function () {
-      await rdp().muatKerja(); var j = R.saringan().jns, l = lama().filter(function (k) { return !j || (j === 'ac' ? 'AC' : 'Listrik') === k.jenis; });
-      return { ket: '', tab: '<span class="spacer"></span>' + R.tombol(S.bln), isi: R.riwayat(S.bln) + rdp().tabelLama(l, S.bln) };
+      await rdp().muatKerja(); var j = R.saringan().jns, l = lama().filter(function (k) { return !j || (j === 'ac' ? 'AC' : 'Listrik') === k.jenis; }), t = R.bulan(S.bln).filter(function (r) { return !j || r.jns === j; }).reduce(function (a, r) { return a + R.nilai(r); }, 0);
+      return { ket: t ? 'Perkiraan biaya ' + G.rp(t) : '', tab: '<span class="spacer"></span>' + R.tombol(S.bln), isi: R.riwayat(S.bln) + rdp().tabelLama(l, S.bln) };
     }
   });
   G.rsv.bulan(S, 'listrik');
@@ -82,7 +99,7 @@
     // Dari Daftar RDP: lokasi, unit, dan penghuninya langsung terisi
     mulai: function (j, h, a, sft) {
       var o = { jns: j === 'AC' ? 'ac' : 'listrik', sft: sft || (a ? 'Perbaikan' : ''), lok: a ? a.lokasi : '' }; if (h) Object.assign(o, rdp().pemohon(h));
-      if (j === 'AC') o.b = [{ i: a ? a.id : '', n: sft === 'Penambahan' ? 'Pasang AC baru' : '', lk: '', uk: '', q: 1, s: 'Unit', h: '', pk: '1' }];
+      if (a) o.iAwal = a.id;
       return R.mulai(o);
     }
   };
