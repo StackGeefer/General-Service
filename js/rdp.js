@@ -231,7 +231,7 @@
       return tulis({ rdp: function (l) { if (!id) return l.concat([G.cap(Object.assign({ id: G.uid('H'), no: l.reduce(function (a, z) { return Math.max(a, z.no || 0); }, 0) + 1, log: [] }, n))]); return l.map(function (h) { if (h.id !== id) return h; var log = h.log || []; if (h.nama !== n.nama && h.nama) log = log.concat([{ nama: h.nama, perusahaan: h.perusahaan, status: h.status, at: new Date().toISOString() }]); return G.cap(Object.assign({}, h, n, { log: log }, h.pid && h.nama !== n.nama ? { pid: '' } : {})); }); } }, 'Data rumah tersimpan');
     },
     // AC baru diminta lewat form Listrik dan AC, lalu masuk ke data ini sesudah terpasang
-    acTambah: function (el) { return G.mod.listrik.mulai('AC', rm(el.getAttribute('data-id') || ''), null, 'Penambahan'); },
+    acTambah: function (el) { return G.mod.listrik.mulai('AC', rm(el.getAttribute('data-id') || ''), null, true); },
     acSimpan: function (el) {
       var id = el.getAttribute('data-id'), n = { lokasi: G.val('c_lokasi'), rdp: G.val('c_rdp'), area: G.val('c_area'), pk: G.val('c_pk'), kondisi: G.val('c_kondisi'), aktif: true };
       return tulis({ ac: function (l) { if (!id) return l.concat([G.cap(Object.assign({ id: G.uid('AC'), no: l.reduce(function (a, c) { return Math.max(a, c.no || 0); }, 0) + 1, log: [], aktif: true }, n))]); return ubahKondisiAc(id, n.kondisi)(l).map(function (c) { return c.id === id ? G.cap(Object.assign({}, c, n)) : c; }); } }, 'Data AC tersimpan');
