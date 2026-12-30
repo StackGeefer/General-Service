@@ -70,7 +70,7 @@
   function kenal(c, j, v) {
     var x; if (!v || !j.harga) return null;
     // Harga di daftar kontrak didahulukan dari harga pemakaian terakhir
-    x = j.katalog && j.katalog().filter(function (z) { return z.n === v; })[0]; if (x) return x;
+    x = j.katalog && j.katalog(true).filter(function (z) { return z.n === v; })[0]; if (x) return x;
     if (!j.nama) semua(c).filter(function (r) { return r.jns === j.k && aktif(r); }).sort(urut).forEach(function (r) { (r.b || []).forEach(function (b) { if (b.n === v && b.h) x = b; }); });
     return x || (j.kenal && j.kenal(v)) || null;
   }
@@ -136,7 +136,8 @@
   }
 
   // Pekerjaan atau material dari daftar kontrak: cari atau pilih kelompok, lalu centang. Tiap yang dicentang menjadi satu baris rincian
-  function cocokK(c, j) { var S = c.S; return j.katalog().filter(function (x) { return (!S.g || x.g === S.g) && (!S.q || G.match(S.q, [x.n, x.g])); }); }
+  // Yang cocok dengan nama pekerjaannya di atas, lalu yang hanya cocok dengan nama kelompoknya
+  function cocokK(c, j) { var S = c.S; var l = j.katalog().filter(function (x) { return (!S.g || x.g === S.g) && (!S.q || G.match(S.q, [x.n, x.g])); }), a = S.q ? l.filter(function (x) { return G.match(S.q, [x.n]); }) : l; return a.length === l.length ? l : a.concat(l.filter(function (x) { return a.indexOf(x) < 0; })); }
   function hDaftarK(c, j) {
     var S = c.S, l = cocokK(c, j), on = {}; S.f.b.forEach(function (x) { on[x.n] = 1; });
     if (!l.length) return '<p class="muted center" style="margin:14px 0">' + (j.katalog().length ? 'Tidak ada yang cocok. Pakai tombol Tulis sendiri di bawah.' : 'Daftarnya belum dimuat. Pakai tombol Tulis sendiri di bawah.') + '</p>';
@@ -196,7 +197,7 @@
     function i(k, lb, cls) { return w(lb, G.inp('r_' + k, f[k]), cls); }
     return '<details class="wide lipat"><summary>Pembebanan dan tanda tangan</summary><div class="fleet-form">' + i('kepada', 'Kepada', 'wide') + i('perihal', 'Perihal', 'wide') + i('cc', 'Cost Center') + i('gl', 'G/L Account') + i('wbs', 'WBS / Internal Order', 'wide') + i('setuju', 'Disetujui oleh (opsional)') + i('setujuj', 'Jabatan penyetuju') + i('proses', 'Diproses oleh') + i('prosesj', 'Jabatan pemroses') + '</div></details>';
   }
-  function hLok(c, j, f) { return G.fld(j.lok, G.inp('r_lok', f.lok, { list: 'r_dl_lok', ph: j.lokPh, chg: 'rsv.lok' }) + dl('r_dl_lok', pernah(c, j, 'lok').concat(saran(j.saranLok))), 'wide') + (j.lokDulu ? '<div class="wide" id="rLokInfo">' + c.info(f, j) + '</div>' : ''); }
+  function hLok(c, j, f) { return G.fld(j.lok, G.inp('r_lok', f.lok, { list: 'r_dl_lok', ph: j.lokPh, chg: 'rsv.lok', attr: 'data-inp="rsv.ketik"' }) + dl('r_dl_lok', pernah(c, j, 'lok').concat(saran(j.saranLok))), 'wide') + (j.lokDulu ? '<div class="wide" id="rLokInfo">' + c.info(f, j) + '</div>' : ''); }
   function form(c) {
     var S = c.S, f = S.f, j = jn(c, f.jns), w = G.fld, mh = j.mohon;
     var fg = w(mh ? 'Fungsi pemohon' : 'Fungsi peminta', G.sel('r_fungsi', [['', 'Pilih fungsi…']].concat(G.fungsiList([f.fungsi])), f.fungsi, 'rsv.fungsi')), us = w(mh ? 'Diajukan oleh' : 'Nama peminta', '<span id="rUser">' + hUser(f) + '</span>');
@@ -436,10 +437,10 @@
   G.mod.rsv = {
     simpan: simpan, hasilSimpan: hasilSimpan,
     jenis: function (el) { var c = C(), f = baca(c), k = el.getAttribute('data-v'); if (k === f.jns || c.S.edit) return; bersih(c); c.S.jns = k; c.S.f = Object.assign(baru(c, k), { tgl: f.tgl, tgl2: f.tgl2 }); if (f.sft && jn(c, k).sft) gantiSft(c, c.S.f, f.sft); segarForm(c); },
-    sft: function (el) { var c = C(), v = el.value, f = c.S.f, lama = f.sft; baca(c); f.sft = lama; gantiSft(c, f, v); segarForm(c); $('#r_sft').focus(); },
+    sft: function (el) { var c = C(), v = el.value, f = c.S.f, lama = f.sft; baca(c); f.sft = lama; gantiSft(c, f, v); bersih(c); segarForm(c); $('#r_sft').focus(); },
     ubah: function () { segarInfo(C()); },
-    // Pilihan di tiap baris bisa bergantung pada lokasinya, mis. unit AC
-    lok: function () { var c = C(), f = baca(c), j = jn(c, f.jns); if (j.lokUbah) { j.lokUbah(f); segarPilihan(j, f); } segarInfo(c); },
+    // Pilihan di tiap baris bisa bergantung pada lokasinya, mis. unit AC. Keterangannya menyusul, supaya klik berikutnya tidak meleset karena halaman bergeser
+    lok: function () { var c = C(), f = baca(c), j = jn(c, f.jns); if (j.lokUbah) { j.lokUbah(f); segarPilihan(j, f); } G.mod.rsv.ketik(); },
     // Perkiraan biaya ikut dihitung sambil mengetik, jadi halaman tidak bergeser saat tombol Simpan ditekan
     ketik: function () { var c = C(); clearTimeout(P.tk); P.tk = setTimeout(function () { if (tampil(c)) segarInfo(c); }, 350); },
     fungsi: function (el) { var c = C(), f = baca(c); f.fungsi = el.value; f.user = ''; f.manual = f.fungsi !== '' && !G.pekerja(f.fungsi).length; $('#rUser').innerHTML = hUser(f); isiMohon(c, f); },
@@ -456,7 +457,7 @@
     hapusBaris: function (el) { var c = C(), j = jn(c, c.S.f.jns), d = el.closest('.baris'); if (j.katalog || G.$$('#rBaris .baris').length > 1) d.remove(); else d.outerHTML = barisH(c, j, barisBaru(c, j)); segarInfo(c); if (j.katalog) segarDaftar(c); },
     katalog: function (el) {
       var c = C(), f = baca(c), j = jn(c, f.jns), x = j.katalog().filter(function (z) { return z.id === el.getAttribute('data-id'); })[0];
-      f.b = f.b.filter(function (z) { return ada(z) && z.n !== x.n; }); if (el.checked) f.b.push(barisBaru(c, { kolom: j.kolom, harga: j.harga, katalog: j.katalog, baru: Object.assign({}, j.baru, { n: x.n }) }));
+      f.b = f.b.filter(function (z) { return ada(z) && z.n !== x.n; }); if (el.checked) f.b.push(Object.assign(barisBaru(c, { kolom: j.kolom, harga: j.harga, katalog: j.katalog, baru: Object.assign({}, j.baru, { n: x.n }) }), j.isiBaru && j.isiBaru(f, x)));
       $('#rBaris').innerHTML = f.b.map(function (z) { return barisH(c, j, z); }).join(''); segarInfo(c);
     },
     baris: function (el) {
@@ -518,7 +519,7 @@
   //   jenis: [{ k, t, lokasi | barisT + kolom, area, sat, penuh, judul, keg, lok, lokWajib, lokUbah(f), jam, zona, prio, pic, foto, gs, harga, resi, jeda, kepala(r), txt(x, q), pdf(r, d),
   //     no + judulT = nomor dan judul di atas form, p = nama pendek di tombol, g = kelompok, lama = tidak ditawarkan untuk reservasi baru, mohon = form dan PDF permohonan,
   //     sft = pilihan jenis permintaan yang diisi lebih dulu, kolom[].bila = hanya untuk jenis permintaan itu,
-  //     katalog() = daftar [{ id, g, n, s, h }] yang dicentang menjadi baris rincian (katalogT, katalogKosong, cariPh = tulisannya), lokDulu = lokasi diisi paling atas, info(f, j) tampil di bawahnya }]
+  //     katalog(semua) = daftar [{ id, g, n, s, h }] yang dicentang menjadi baris rincian (isiBaru(f, x) = isian awal lain untuk barisnya, katalogT, katalogKosong, cariPh = tulisannya), lokDulu = lokasi diisi paling atas, info(f, j) tampil di bawahnya }]
   G.rsv = {
     // Kontrak yang berlaku di bulan itu menurut nama pekerjaannya, untuk nama perusahaan di laporan bulanan
     kontrak: function (re, bln) {
