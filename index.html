@@ -14,8 +14,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preload" href="assets/font/plus-jakarta-sans.woff2" as="font" type="font/woff2" crossorigin>
   <meta name="theme-color" content="#0b1730">
-  <link rel="stylesheet" href="css/style.css?v=20261229d">
-  <link rel="stylesheet" href="css/gs.css?v=20261229d">
+  <link rel="stylesheet" href="css/style.css?v=20261230a">
+  <link rel="stylesheet" href="css/gs.css?v=20261230a">
 </head>
 <body>
   <div class="app">
@@ -35,6 +35,7 @@
         <a href="#/layanan" data-route="layanan" title="Layanan Service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18h16"/><path d="M5 18a7 7 0 0 1 14 0"/><path d="M12 11V8M10 8h4"/><path d="M3 21h18"/></svg><span class="lbl">Layanan Service</span></a>
         <a href="#/rapat" data-route="rapat" title="Rapat Tatap Muka"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5.5a3 3 0 0 1 0 5.5M18 14.5a6 6 0 0 1 3 5.5"/></svg><span class="lbl">Rapat Tatap Muka</span></a>
         <a href="#/listrik" data-route="listrik" title="Listrik dan AC"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span class="lbl">Listrik dan AC</span></a>
+        <a href="#/perbaikan" data-route="perbaikan" title="Perbaikan RDP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3.5 17.3a2.1 2.1 0 0 0 3 3l5.8-5.8a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg><span class="lbl">Perbaikan RDP</span></a>
         <a href="#/cs" data-route="cs" data-fitur="bersih" hidden title="Cleaning Service"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3 11 11"/><path d="M8 11h7l2 10H4z"/><path d="M8 21v-4M12 21v-4"/><path d="M19 4v4M17 6h4"/></svg><span class="lbl">Cleaning Service</span></a>
         <a href="#/babat" data-route="babat" data-fitur="bersih" hidden title="Babat"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M7 21c0-5-1-8-3-10M8 21c0-6 1-11 4-15M13 21c0-5 2-9 6-11"/></svg><span class="lbl">Babat</span></a>
         <a href="#/pelayanan-riwayat" data-route="pelayanan-riwayat" title="Riwayat Reservasi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 3"/></svg><span class="lbl">Riwayat</span></a>
@@ -65,25 +66,26 @@
   <div class="login hidden" id="login"></div>
   <div class="loading hidden" id="loading"><div class="box"><div class="spinner"></div><div id="loadingText">Memproses…</div></div></div>
   <div class="toast-wrap" id="toasts"></div>
-  <script src="js/core.js?v=20261229d"></script>
-  <script src="js/store.js?v=20261229d"></script>
-  <script src="js/vault.js?v=20261229d"></script>
-  <script src="js/brand.js?v=20261229d"></script>
-  <script src="js/db.js?v=20261229d"></script>
-  <script src="js/krp.js?v=20261229d"></script>
-  <script src="js/reservasi.js?v=20261229d"></script>
-  <script src="js/rapat.js?v=20261229d"></script>
-  <script src="js/rdp.js?v=20261229d"></script>
-  <script src="js/xlsx.js?v=20261229d"></script>
-  <script src="js/kontrak.js?v=20261229d"></script>
-  <script src="js/layanan.js?v=20261229d"></script>
-  <script src="js/listrik.js?v=20261229d"></script>
-  <script src="js/cs.js?v=20261229d"></script>
-  <script src="js/babat.js?v=20261229d"></script>
-  <script src="js/data.js?v=20261229d"></script>
-  <script src="js/impor.js?v=20261229d"></script>
-  <script src="js/cetak.js?v=20261229d"></script>
-  <script src="js/beranda.js?v=20261229d"></script>
-  <script src="js/app.js?v=20261229d"></script>
+  <script src="js/core.js?v=20261230a"></script>
+  <script src="js/store.js?v=20261230a"></script>
+  <script src="js/vault.js?v=20261230a"></script>
+  <script src="js/brand.js?v=20261230a"></script>
+  <script src="js/db.js?v=20261230a"></script>
+  <script src="js/krp.js?v=20261230a"></script>
+  <script src="js/reservasi.js?v=20261230a"></script>
+  <script src="js/rapat.js?v=20261230a"></script>
+  <script src="js/rdp.js?v=20261230a"></script>
+  <script src="js/xlsx.js?v=20261230a"></script>
+  <script src="js/kontrak.js?v=20261230a"></script>
+  <script src="js/layanan.js?v=20261230a"></script>
+  <script src="js/listrik.js?v=20261230a"></script>
+  <script src="js/perbaikan.js?v=20261230a"></script>
+  <script src="js/cs.js?v=20261230a"></script>
+  <script src="js/babat.js?v=20261230a"></script>
+  <script src="js/data.js?v=20261230a"></script>
+  <script src="js/impor.js?v=20261230a"></script>
+  <script src="js/cetak.js?v=20261230a"></script>
+  <script src="js/beranda.js?v=20261230a"></script>
+  <script src="js/app.js?v=20261230a"></script>
 </body>
 </html>

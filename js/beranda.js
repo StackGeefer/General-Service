@@ -76,7 +76,7 @@
   function ringkas(l) {
     var b = G.today().slice(0, 7), p = G.blnTambah(b, -1), a;
     function jml(z) { return [b, p].map(function (m) { return z.filter(function (r) { return r.status !== 'Batal' && (r.tgl || '').slice(0, 7) === m; }).length; }); }
-    a = [['Perjalanan KRP', jml(G.mod.krp.nanti(p + '-01', b + '-31')), '#/krp-riwayat'], ['Rapat', jml(G.mod.rapat.semua()), '#/pelayanan-riwayat/rapat']].concat(l.map(function (c) { return [c.nama, jml(c.semua().concat(c.id === 'listrik' ? G.mod.listrik.lama() : [])), '#/pelayanan-riwayat/' + c.id]; }), [['Perbaikan sipil', jml(G.mod.rdp.kerja().filter(function (k) { return k.jenis === 'Sipil'; })), '#/rdp']]);
+    a = [['Perjalanan KRP', jml(G.mod.krp.nanti(p + '-01', b + '-31')), '#/krp-riwayat'], ['Rapat', jml(G.mod.rapat.semua()), '#/pelayanan-riwayat/rapat']].concat(l.map(function (c) { return [c.nama, jml(c.semua().concat(c.id === 'listrik' || c.id === 'perbaikan' ? G.mod[c.id].lama() : [])), '#/pelayanan-riwayat/' + c.id]; }));
     return '<div class="card card-pad ber-r"><h4 class="section-title">Ringkasan</h4><table class="banding"><thead><tr><th>Kegiatan</th><th>' + esc(G.monthName(b).split(' ')[0]) + '</th><th>' + esc(G.monthName(p).split(' ')[0]) + '</th></tr></thead><tbody>' + a.map(function (x) { return '<tr><th scope="row"><a href="' + x[2] + '">' + esc(x[0]) + '</a></th><td>' + G.nf(x[1][0]) + '</td><td>' + G.nf(x[1][1]) + '</td></tr>'; }).join('') + '</tbody></table></div>';
   }
 
