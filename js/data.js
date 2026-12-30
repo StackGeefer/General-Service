@@ -50,8 +50,7 @@
     G.loading('Membuka dokumen…');
     var w = $('#viewer');
     try {
-      var u8 = await DB.doc(id); await G.script('vendor/pdf.min.js');
-      root.pdfjsLib.GlobalWorkerOptions.workerSrc = root.GS_BUNDLE ? URL.createObjectURL(new Blob([root.GS_BUNDLE['vendor/pdf.worker.min.js']()], { type: 'text/javascript' })) : 'vendor/pdf.worker.min.js';
+      var u8 = await DB.doc(id); await G.pdfjs();
       w.innerHTML = '<div class="viewer-bar"><b style="flex:1;min-width:0">' + esc(dok(id).judul) + '</b>' + G.btn('Unduh', 'tko.unduh', { cls: 'sm', id: id }) + G.btn('Tutup', 'app.closeDrawer', { cls: 'sm' }) + '</div><div class="pdf-pages" id="pdfPages"></div>';
       w.classList.remove('hidden'); G.lapis();
       var box = $('#pdfPages'), pdf = await root.pdfjsLib.getDocument({ data: u8 }).promise, lebar = Math.min(900, box.clientWidth - 24);
