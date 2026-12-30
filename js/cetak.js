@@ -105,10 +105,10 @@
   };
 
   // ---------- Surat pekerjaan, A4 tegak ----------
-  async function buat(file, isi, kertas) {
+  async function buat(file, isi, kertas, mentah) {
     G.loading('Menyiapkan PDF…');
     try {
-      var J = await JsPDF(), lg = await logo(), d = new J(Object.assign({ unit: 'pt', format: 'a4' }, kertas)); d.setLineWidth(0.6); d.setFont('helvetica', 'normal'); isi(d, lg);
+      var J = await JsPDF(), lg = await logo(), d = new J(Object.assign({ unit: 'pt', format: 'a4' }, kertas)); d.setLineWidth(0.6); d.setFont('helvetica', 'normal'); isi(d, lg); if (mentah) return d.output('arraybuffer');
       G.download(d.output('blob'), t(file).replace(/[\\/:*?"<>|]+/g, '-') + '.pdf', 'PDF diunduh'); return true;
     } catch (e) { G.toast('PDF gagal dibuat. ' + e.message, true); return false; } finally { G.loading(false); }
   }
@@ -161,25 +161,46 @@
     });
   };
 
-  // Surat Perintah Perjalanan KRP, A5 mendatar mengikuti blangko Bagian Angkutan tanpa tabel petugas. Baris Kembali diisi driver.
-  // o: { file, no, th, driver, nopol, unit, untuk, dari, ke, jam, tgl, user, petugas }
-  G.pdfJalan = function (o) {
-    return buat(o.file, function (d, lg) {
-      var L = 24, T = 24, R = 571, B = 396, a = 46, X = 148, V = 156, b = 549, y = 140;
-      d.setLineWidth(1.6); d.rect(L, T, R - L, B - T); d.setLineWidth(0.6); d.addImage(lg.l, 'PNG', a, 40, 40 * lg.lr, 40);
-      tebal(d, 1); d.setFontSize(13); d.text('PERTAMINA EP', a + 40 * lg.lr + 8, 57); d.text('ZONA 1 RANTAU FIELD', a + 40 * lg.lr + 8, 73); d.text('SURAT PERINTAH PERJALANAN', b, 57, { align: 'right' }); d.setFontSize(11); d.text('No. ' + (o.no || '................/' + o.th), b, 73, { align: 'right' }); d.text('BAGIAN ANGKUTAN', a, 112); tebal(d); d.setFontSize(10.8);
-      function label(s, yy) { d.text(s, a, yy); d.text(':', X, yy); }
-      function isi(s, x1, x2, yy) { tebal(d, 1); d.text(s ? wrap(d, s, x2 - x1 - 6, 1) : '', x1 + 3, yy); tebal(d); d.line(x1, yy + 3.5, x2, yy + 3.5); }
-      function waktu(s, j, g) { label(s, y); d.text('Jam :', V, y); isi(j, V + 30, V + 130, y); d.text('tgl :', V + 146, y); isi(g, V + 170, b, y); y += 23; }
-      label('Kepada Pengemudi', y); isi(o.driver, V, b, y); y += 23;
-      label('No. Polisi', y); isi(o.nopol, V, V + 170, y); d.text('No. Armada :', V + 186, y); isi(o.unit, V + 254, b, y); y += 23;
-      tebal(d, 1); var u = wrap(d, o.untuk, b - V - 6, 2); tebal(d); label('Untuk', y); isi(u[0], V, b, y); y += 21; isi(u[1] || '', V, b, y); y += 23;
-      label('Dari', y); isi(o.dari, V, b, y); y += 23; label('Ke', y); isi(o.ke, V, b, y); y += 23;
-      waktu('Berangkat', jam(o.jam) + ' WIB', G.fmtDate(o.tgl)); waktu('Kembali', '', '');
-      function tangan(x, j1, j2, n) { d.text(j1, x, y); d.text(j2, x, y + 13); tebal(d, 1); d.text(n ? wrap(d, n, 200, 1) : '', x, B - 16); tebal(d); d.line(x, B - 12.5, x + 200, B - 12.5); }
-      y += 4; tangan(a, 'Ditandatangani oleh,', 'Si Pemakai', o.user); tangan(b - 200, 'Transportation Staff', 'Jr. Officer Facilities', o.petugas);
-    }, { format: 'a5', orientation: 'landscape' });
+  // Surat Perintah Perjalanan KRP mengikuti blangko Bagian Angkutan tanpa tabel petugas. Baris Kembali diisi driver.
+  // Satu surat satu lembar A4 berisi dua rangkap, atas dan bawah. mentah: kembalikan isi PDF, tidak diunduh
+  // l: [{ no, th, driver, nopol, unit, untuk, dari, ke, jam, tgl, user, petugas }]
+  G.pdfJalan = function (file, l, mentah) {
+    return buat(file, function (d, lg) { l.forEach(function (o, i) { if (i) d.addPage(); jalan(d, lg, o, 0); jalan(d, lg, o, 421); }); }, null, mentah);
   };
+  function jalan(d, lg, o, dy) {
+    var L = 24, T = 24 + dy, R = 571, B = 396 + dy, a = 46, X = 148, V = 156, b = 549, y = 140 + dy;
+    d.setLineWidth(1.6); d.rect(L, T, R - L, B - T); d.setLineWidth(0.6); d.addImage(lg.l, 'PNG', a, 40 + dy, 40 * lg.lr, 40);
+    tebal(d, 1); d.setFontSize(13); d.text('PERTAMINA EP', a + 40 * lg.lr + 8, 57 + dy); d.text('ZONA 1 RANTAU FIELD', a + 40 * lg.lr + 8, 73 + dy); d.text('SURAT PERINTAH PERJALANAN', b, 57 + dy, { align: 'right' }); d.setFontSize(11); d.text('No. ' + (o.no || '................/' + o.th), b, 73 + dy, { align: 'right' }); d.text('BAGIAN ANGKUTAN', a, 112 + dy); tebal(d); d.setFontSize(10.8);
+    function label(s, yy) { d.text(s, a, yy); d.text(':', X, yy); }
+    function isi(s, x1, x2, yy) { tebal(d, 1); d.text(s ? wrap(d, s, x2 - x1 - 6, 1) : '', x1 + 3, yy); tebal(d); d.line(x1, yy + 3.5, x2, yy + 3.5); }
+    function waktu(s, j, g) { label(s, y); d.text('Jam :', V, y); isi(j, V + 30, V + 130, y); d.text('tgl :', V + 146, y); isi(g, V + 170, b, y); y += 23; }
+    label('Kepada Pengemudi', y); isi(o.driver, V, b, y); y += 23;
+    label('No. Polisi', y); isi(o.nopol, V, V + 170, y); d.text('No. Armada :', V + 186, y); isi(o.unit, V + 254, b, y); y += 23;
+    tebal(d, 1); var u = wrap(d, o.untuk, b - V - 6, 2); tebal(d); label('Untuk', y); isi(u[0], V, b, y); y += 21; isi(u[1] || '', V, b, y); y += 23;
+    label('Dari', y); isi(o.dari, V, b, y); y += 23; label('Ke', y); isi(o.ke, V, b, y); y += 23;
+    waktu('Berangkat', jam(o.jam) + ' WIB', G.fmtDate(o.tgl)); waktu('Kembali', '', '');
+    function tangan(x, j1, j2, n) { d.text(j1, x, y); d.text(j2, x, y + 13); tebal(d, 1); d.text(n ? wrap(d, n, 200, 1) : '', x, B - 16); tebal(d); d.line(x, B - 12.5, x + 200, B - 12.5); }
+    y += 4; tangan(a, 'Ditandatangani oleh,', 'Si Pemakai', o.user); tangan(b - 200, 'Transportation Staff', 'Jr. Officer Facilities', o.petugas);
+  }
+
+  // Buka jendela print browser untuk isi PDF. Tiap halaman digambar dulu, karena PDF tidak boleh dibuka di dalam halaman ini (lihat CSP).
+  // Gambarnya dibiarkan sampai G.printSelesai, karena di HP jendela print masih membacanya sesudah print() selesai
+  G.printPdf = async function (isi, judul) {
+    var w = G.$('#cetak') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'cetak' })), lama = document.title;
+    G.loading('Menyiapkan print…');
+    try {
+      var pdf = await (await G.pdfjs()).getDocument({ data: new Uint8Array(isi.slice(0)) }).promise, c = document.createElement('canvas'), i, pg, vp, im;
+      w.innerHTML = '<style>@page { size: A4 portrait; margin: 0; }</style>';
+      for (i = 1; i <= pdf.numPages; i++) {
+        pg = await pdf.getPage(i); vp = pg.getViewport({ scale: 3 }); c.width = vp.width; c.height = vp.height; await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        im = new Image(); im.alt = ''; im.src = c.toDataURL('image/png'); await im.decode(); w.appendChild(im);
+      }
+      c.width = c.height = 0; pdf.destroy();
+    } finally { G.loading(false); }
+    document.documentElement.classList.add('mencetak'); document.title = judul;
+    try { root.print(); } finally { document.title = lama; }
+  };
+  G.printSelesai = function () { document.documentElement.classList.remove('mencetak'); if (G.$('#cetak')) G.$('#cetak').innerHTML = ''; };
 
   // Formulir permintaan alat dan bahan Cleaning Service. o: { file, untuk, vendor, dir, minta, jabMinta, form: { plant, mv, cc, gl, wbs }, baris, ket }
   G.pdfAlat = function (o) {

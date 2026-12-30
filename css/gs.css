@@ -79,6 +79,9 @@ tr.redup td, tr.redup td b { color: var(--muted); }
 .krp-it pre { margin: 0; font: 500 13.5px/1.5 'Plus Jakarta Sans', system-ui, sans-serif; white-space: pre-wrap; overflow-wrap: anywhere; }
 .krp-meta { margin: 8px 0; padding-top: 8px; border-top: 1px dashed var(--line); }
 .krp-it .fleet-acts { justify-content: flex-start; }
+.krp-ctk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 0 0 10px; }
+.krp-ctk .btn { margin-left: auto; }
+#cetak { display: none; }
 .rowbtn { background: none; border: 0; border-bottom: 1px solid var(--line); width: 100%; text-align: left; cursor: pointer; }
 .rowbtn:hover b { color: var(--brand); }
 .dkt { align-items: center; }
@@ -471,5 +474,12 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
   .toolbar.filt > :not(.select) { display: none !important; }
   .toolbar.filt .select { appearance: none; width: auto; height: auto; padding: 0; border: 0; background: none; color: var(--ink-2); font-weight: 600; }
   .drawer.open { position: static; width: auto; transform: none; box-shadow: none; }
+}
+@media print {
+  /* Print surat jalan: hanya gambar suratnya, satu halaman A4 tiap surat */
+  .mencetak body > *:not(#cetak) { display: none !important; }
+  .mencetak #cetak { display: block; }
+  .mencetak #cetak img { display: block; width: 100%; height: 296mm; object-fit: contain; break-after: page; }
+  .mencetak #cetak img:last-child { break-after: auto; }
 }
 .pw-cat { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--warn, #b7791f); }

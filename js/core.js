@@ -121,10 +121,10 @@
     G.$('#loadingText').textContent = msg; el.classList.remove('hidden');
   };
   // Konfirmasi di dalam halaman. isi = HTML yang sudah di-escape
-  G.ask = function (judul, isi, ya, bahaya) {
+  G.ask = function (judul, isi, ya, bahaya, tidak) {
     return new Promise(function (resolve) {
       var m = G.$('#modal'), before = document.activeElement;
-      m.innerHTML = '<div class="ask card" role="dialog" aria-modal="true" aria-label="' + esc(judul) + '"><h3>' + esc(judul) + '</h3><div class="ask-b">' + isi + '</div><div class="toolbar ask-f"><button type="button" class="btn" data-r="0">Batal</button><button type="button" class="btn ' + (bahaya ? 'danger' : 'primary') + '" data-r="1">' + esc(ya || 'Ya') + '</button></div></div>';
+      m.innerHTML = '<div class="ask card" role="dialog" aria-modal="true" aria-label="' + esc(judul) + '"><h3>' + esc(judul) + '</h3><div class="ask-b">' + isi + '</div><div class="toolbar ask-f"><button type="button" class="btn" data-r="0">' + esc(tidak || 'Batal') + '</button><button type="button" class="btn ' + (bahaya ? 'danger' : 'primary') + '" data-r="1">' + esc(ya || 'Ya') + '</button></div></div>';
       m.classList.remove('hidden');
       G.$('[data-r="1"]', m).focus();
       function done(v) { m.classList.add('hidden'); m.innerHTML = ''; m.onclick = null; document.removeEventListener('keydown', key, true); if (before && before.focus) before.focus(); resolve(v); }
@@ -189,6 +189,11 @@
     var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
     if (pesan) G.toast(pesan, false, bagi({ files: [new File([blob], name, { type: blob.type })] }));
+  };
+  G.pdfjs = async function () {
+    await G.script('vendor/pdf.min.js'); var o = root.pdfjsLib.GlobalWorkerOptions;
+    if (!o.workerSrc) o.workerSrc = root.GS_BUNDLE ? URL.createObjectURL(new Blob([root.GS_BUNDLE['vendor/pdf.worker.min.js']()], { type: 'text/javascript' })) : 'vendor/pdf.worker.min.js';
+    return root.pdfjsLib;
   };
   var skrip = {};
   G.script = function (src) {
