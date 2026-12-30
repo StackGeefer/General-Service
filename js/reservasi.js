@@ -1,5 +1,5 @@
 /*
- * Reservasi pekerjaan: satu mesin untuk menu Layanan Service, Listrik dan AC, serta Perbaikan RDP (juga Cleaning Service dan Babat, yang disembunyikan).
+ * Reservasi pekerjaan: satu mesin untuk menu Layanan Service, Listrik dan AC, serta Perbaikan LTC (juga Cleaning Service dan Babat, yang disembunyikan).
  * Isinya form, daftar harian dengan Copy, penyelesaian pekerjaan, dan menu Riwayat yang dipakai bersama dengan Rapat Tatap Muka.
  *  - reservasi-<menu>-YYYY : satu baris per reservasi, YYYY = tahun tanggal mulai
  *      jns             jenis pekerjaan

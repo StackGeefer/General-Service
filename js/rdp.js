@@ -5,7 +5,7 @@
  *  - std   : [{ id, g, n, s, j: [jumlah per kelas], ket }]
  * Yang sudah ada di rumah dicatat di rumah itu: fas = { id: 1 }. pid = pekerja yang dihubungkan bila ejaan namanya berbeda.
  * Barang yang ada di rumah tetapi tidak termasuk daftar SK GM penghuninya: luar = [{ id, n, q, s, ket }].
- * Request baru dibuat di menu Listrik dan AC (js/listrik.js) dan Perbaikan RDP (js/perbaikan.js). kerja-YYYY hanya berisi catatan lama.
+ * Request baru dibuat di menu Listrik dan AC (js/listrik.js) dan Perbaikan LTC (js/perbaikan.js). kerja-YYYY hanya berisi catatan lama.
  */
 (function (root) {
   'use strict';
@@ -21,9 +21,9 @@
   function acSemua() { return DB.peek('ac') || []; }
   function kf(t) { return 'kerja-' + String(t || G.today()).slice(0, 4); }
   function kerja() { return (D.kf || []).reduce(function (a, n) { return a.concat(DB.peek(n) || []); }, []); }
-  // Semua perbaikan untuk ditampilkan: catatan lama di sini ditambah reservasi dari menu Listrik dan AC serta Perbaikan RDP
+  // Semua perbaikan untuk ditampilkan: catatan lama di sini ditambah reservasi dari menu Listrik dan AC serta Perbaikan LTC
   function semuaK() { return kerja().concat(G.mod.listrik.kerja(), G.mod.perbaikan.kerja()); }
-  function nmJ(j) { return j === 'Sipil' ? 'Perbaikan RDP' : j; }
+  function nmJ(j) { return j === 'Sipil' ? 'Perbaikan LTC' : j; }
   function punyaAc(k, id) { return k.ac === id || (k.acs || []).indexOf(id) >= 0; }
   function luar(h) { return h.luar || []; }
   function rm(id) { return rumah().filter(function (h) { return h.id === id; })[0]; }
@@ -37,8 +37,8 @@
   async function view(v) {
     await Promise.all(['rdp', 'ac'].map(function (n) { return DB.get(n); }).concat([muatKerja()]));
     var k = semuaK().filter(buka), n = function (j) { return k.filter(function (z) { return z.jenis === j; }).length; };
-    v.innerHTML = '<div class="toolbar filt">' + G.chips([['rumah', 'Rumah', rumah().length], ['ac', 'AC', ac().length], ['listrik', 'Listrik'], ['sipil', 'Perbaikan RDP']], D.tab, 'rdp.tab') + '<span class="spacer"></span>' +
-      (G.canEdit() ? (D.tab === 'rumah' ? G.btn('Tambah rumah', 'rdp.tambah') : G.btn('Request ' + (D.tab === 'ac' ? 'perbaikan AC' : D.tab === 'sipil' ? 'perbaikan RDP' : D.tab), 'rdp.req', { cls: 'primary', v: JNS[D.tab] })) : '') + '</div>' + (D.tab === 'rumah' ? tabRumah() : D.tab === 'ac' ? tabAc(n('AC')) : tabKerja(JNS[D.tab]));
+    v.innerHTML = '<div class="toolbar filt">' + G.chips([['rumah', 'Rumah', rumah().length], ['ac', 'AC', ac().length], ['listrik', 'Listrik'], ['sipil', 'Perbaikan LTC']], D.tab, 'rdp.tab') + '<span class="spacer"></span>' +
+      (G.canEdit() ? (D.tab === 'rumah' ? G.btn('Tambah rumah', 'rdp.tambah') : G.btn('Request ' + (D.tab === 'ac' ? 'perbaikan AC' : D.tab === 'sipil' ? 'perbaikan LTC' : D.tab), 'rdp.req', { cls: 'primary', v: JNS[D.tab] })) : '') + '</div>' + (D.tab === 'rumah' ? tabRumah() : D.tab === 'ac' ? tabAc(n('AC')) : tabKerja(JNS[D.tab]));
   }
 
   // ---------- Fasilitas wajib ----------
@@ -177,7 +177,7 @@
   G.mod.rdp = {
     // Dipakai Beranda
     jenis: JNS, muatKerja: muatKerja, kerja: kerja,
-    // Dipakai menu Listrik dan AC serta Perbaikan RDP. Isian awal permohonan dari penghuni rumahnya
+    // Dipakai menu Listrik dan AC serta Perbaikan LTC. Isian awal permohonan dari penghuni rumahnya
     pemohon: function (h) {
       var o = { lok: h.alamat }, p = h.nama ? penghuni(h) : null;
       if (p && p.pasti) { o.fungsi = p.p.fungsi; o.user = p.p.nama; } else if (p) { o.user = h.nama; o.manual = true; if (G.fungsiList([]).indexOf(h.fungsi) >= 0) o.fungsi = h.fungsi; } return o;
