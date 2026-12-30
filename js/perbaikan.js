@@ -1,5 +1,5 @@
 /*
- * Perbaikan RDP: permohonan perbaikan sipil dan material rumah dinas, memakai mesin js/reservasi.js.
+ * Perbaikan LTC: permohonan perbaikan sipil dan material rumah dinas, memakai mesin js/reservasi.js.
  *  - perbaikan-daftar          : daftar pekerjaan dan material kontrak (terenkripsi) [{ id, jns, g: kelompok, n, s: satuan, h: harga satuan }]
  *  - reservasi-perbaikan-YYYY  : lok = alamat rumah dinas, huni = penghuninya saat permohonan dibuat, b[].lk = bagian rumah
  * Reservasinya ikut tampil di Daftar RDP lewat G.mod.perbaikan.kerja(). Request sipil sebelum menu ini ada di kerja-YYYY (js/rdp.js).
@@ -18,9 +18,9 @@
       kolom: [{ k: 'n', t: o.t, w: 6, hp: 5, wajib: true }, { k: 'lk', t: ph, w: 6 }, { k: 'q', t: 'Jumlah', w: 2, num: true }, { k: 's', t: 'Satuan', w: 2, saran: satuan }, { k: 'h', t: 'Harga satuan', w: 2, num: true }] }, o);
   }
   var R = G.rsv.daftar({
-    id: 'perbaikan', nama: 'Perbaikan RDP', ket: 'Permohonan perbaikan dan material rumah dinas', data: ['perbaikan-daftar'], perlu: ['rdp'], area: [], atur: atur, tanpaSpk: true,
+    id: 'perbaikan', nama: 'Perbaikan LTC', ket: 'Permohonan perbaikan dan material rumah dinas', data: ['perbaikan-daftar'], perlu: ['rdp'], area: [], atur: atur, tanpaSpk: true,
     jenis: [
-      jenis({ k: 'jasa', t: 'Pekerjaan', p: 'Perbaikan', kepala: function () { return 'Perbaikan RDP'; }, katalogT: 'Pilih pekerjaan', cariPh: 'Cari, mis. kran, atap, cat…', barisT: 'Pekerjaan yang diminta', katalogKosong: 'Belum ada pekerjaan dipilih.' }, 'Bagian rumah, mis. kamar mandi depan', ['m2', 'm3', "m'", 'Unit', 'Bh', 'Kg', 'Set', 'Lot']),
+      jenis({ k: 'jasa', t: 'Pekerjaan', p: 'Perbaikan', kepala: function () { return 'Perbaikan LTC'; }, katalogT: 'Pilih pekerjaan', cariPh: 'Cari, mis. kran, atap, cat…', barisT: 'Pekerjaan yang diminta', katalogKosong: 'Belum ada pekerjaan dipilih.' }, 'Bagian rumah, mis. kamar mandi depan', ['m2', 'm3', "m'", 'Unit', 'Bh', 'Kg', 'Set', 'Lot']),
       jenis({ k: 'material', t: 'Material', kepala: function () { return 'Material RDP'; }, katalogT: 'Pilih material', cariPh: 'Cari, mis. kompor, kasur…', barisT: 'Material yang diminta', katalogKosong: 'Belum ada material dipilih.' }, 'Keterangan, mis. untuk kamar utama', ['Unit', 'Set', 'Pcs'])
     ],
     lokasi: function () { return []; },
