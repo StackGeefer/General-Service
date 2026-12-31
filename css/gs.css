@@ -498,3 +498,11 @@ button.pt:hover { box-shadow: inset 0 0 0 1.5px currentColor; }
   .mencetak #cetak img:last-child { break-after: auto; }
 }
 .pw-cat { display: block; margin-top: 6px; font-size: 12px; line-height: 1.4; color: var(--warn, #b7791f); }
+
+/* Rekomendasi menu di form rapat */
+.saran { padding: 10px 12px; margin-bottom: 14px; border-radius: 12px; background: var(--bg); }
+.saran p { margin: 0; }
+.saran h5 { margin: 0 0 8px; font-size: 13px; }
+.saran-b { margin-bottom: 8px; }
+.saran-b > span { display: block; margin-bottom: 4px; }
+.saran .fleet-acts, #rRiil .fleet-acts { justify-content: flex-start; gap: 6px; }
