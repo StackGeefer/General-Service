@@ -81,7 +81,7 @@ button.oleh { cursor: pointer; }
 button.oleh:hover { color: var(--brand); text-decoration: underline; }
 .fleet-table .oleh { min-width: 150px; }
 .krp-it .oleh { margin-bottom: 8px; }
-.oleh i { font-style: normal; white-space: nowrap; }
+.oleh i, .sejarah i { font-style: normal; white-space: nowrap; }
 .sejarah { margin-top: 20px; }
 .sejarah small { display: block; margin-top: 2px; }
 .salin2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
