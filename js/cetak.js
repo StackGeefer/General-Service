@@ -150,10 +150,12 @@
       y -= 6; d.line(L, y, R, y); d.line(L, y + 1.8, R, y + 1.8); y += 20; d.text('Perihal', L, y); d.text(wrap(d, ': ' + (o.perihal || '-'), R - 100, 1), 100, y); y += 26; d.text('Dengan ini mengajukan permohonan dengan rincian :', L, y); y += 22;
       function isi(a) { d.text(a[0], L, y); d.text(':', X, y); var w = wrap(d, a[1], R - X - 8, 3); d.text(w, X + 6, y); y += 12 * (w.length - 1) + 16.5; }
       o.rinci.forEach(isi); d.text('Prioritas', L, y); d.text(':', X, y); cek(d, X + 6, y, !o.mendesak, 'Biasa'); cek(d, X + 94, y, o.mendesak, 'Mendesak'); y += 16.5; o.beban.forEach(isi);
-      y += 8; d.text('Pekerjaan yang diminta :', L, y); y += 7;
-      var x = [L, L + 30, R - 100, R];
-      function baris(r, tb) { tebal(d, tb); var w = wrap(d, r[1], x[2] - x[1] - 12), h = w.length * 11.5 + 7; if (y + h > B) { d.addPage(); y = 54; } [0, 1, 2].forEach(function (i) { d.rect(x[i], y, x[i + 1] - x[i], h); }); sel(d, t(r[0]), x[0], x[1], y + 12.6, 'c'); d.text(w, x[1] + 6, y + 12.6); sel(d, t(r[2]), x[2], x[3], y + 12.6, 'c'); tebal(d); y += h; }
-      baris(['No.', 'Pekerjaan / material', 'Jumlah'], 1); o.baris.forEach(function (r, i) { baris([i + 1, r[0], r[1]]); });
+      y += 8; d.text((o.harga ? 'Barang' : 'Pekerjaan') + ' yang diminta :', L, y); y += 7;
+      // Permohonan barang memakai kolom harga dan total
+      var x = o.harga ? [L, L + 30, R - 230, R - 160, R - 80, R] : [L, L + 30, R - 100, R], kol = x.slice(1);
+      function baris(r, tb) { tebal(d, tb); var w = wrap(d, r[1], x[2] - x[1] - 12), h = w.length * 11.5 + 7; if (y + h > B) { d.addPage(); y = 54; } kol.forEach(function (z, i) { d.rect(x[i], y, z - x[i], h); if (i !== 1) sel(d, t(r[i]), x[i], z, y + 12.6, i > 2 && !tb ? 'r' : 'c'); }); d.text(w, x[1] + 6, y + 12.6); tebal(d); y += h; }
+      baris(['No.', o.harga ? 'Nama barang' : 'Pekerjaan / material', 'Jumlah', 'Harga satuan', 'Total (Rp)'], 1); o.baris.forEach(function (r, i) { baris([i + 1].concat(r)); });
+      if (o.harga) { if (y + 34 > B) { d.addPage(); y = 54; } tebal(d, 1); d.rect(L, y, x[4] - L, 18.5); d.rect(x[4], y, R - x[4], 18.5); d.text('Perkiraan total', x[4] - 6, y + 12.6, { align: 'right' }); sel(d, G.nf(o.total), x[4], R, y + 12.6, 'r'); tebal(d); y += 18.5; d.setFontSize(8.5); d.text('Harga perkiraan, belum termasuk PPN. Tanda - berarti harganya belum ada.', L, y + 11); d.setFontSize(9.8); y += 19; }
       var ct = o.ket ? wrap(d, 'Catatan: ' + o.ket, R - L - 16, 3) : [], hc = ct.length ? ct.length * 12 + 10 : 0; if (y + hc + 158 > B) { d.addPage(); y = 54; }
       if (hc) { d.rect(L, y, R - L, hc); d.text(ct, L + 8, y + 14); y += hc; }
       d.rect(L, y, R - L, 158); d.text(t(o.kota || 'Rantau') + ', ' + G.fmtDate(o.minta), L + 8, y + 18); var w = o.setuju ? 150 : 200;
