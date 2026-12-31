@@ -162,10 +162,10 @@
   };
 
   // Surat Perintah Perjalanan KRP mengikuti blangko Bagian Angkutan tanpa tabel petugas. Baris Kembali diisi driver.
-  // Satu surat satu lembar A4 berisi dua rangkap, atas dan bawah. mentah: kembalikan isi PDF, tidak diunduh
+  // Satu lembar A4 berisi dua surat dari dua request berbeda, atas dan bawah. Kalau jumlahnya ganjil, setengah lembar terakhir kosong. mentah: kembalikan isi PDF, tidak diunduh
   // l: [{ no, th, driver, nopol, unit, untuk, dari, ke, jam, tgl, user, petugas }]
   G.pdfJalan = function (file, l, mentah) {
-    return buat(file, function (d, lg) { l.forEach(function (o, i) { if (i) d.addPage(); jalan(d, lg, o, 0); jalan(d, lg, o, 421); }); }, null, mentah);
+    return buat(file, function (d, lg) { l.forEach(function (o, i) { if (i && i % 2 === 0) d.addPage(); jalan(d, lg, o, i % 2 ? 421 : 0); }); }, null, mentah);
   };
   function jalan(d, lg, o, dy) {
     var L = 24, T = 24 + dy, R = 571, B = 396 + dy, a = 46, X = 148, V = 156, b = 549, y = 140 + dy;
