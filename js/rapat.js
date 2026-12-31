@@ -13,6 +13,8 @@
   function set() { return (DB.peek('master') || {}).rapat || {}; }
   function menu() { return ((DB.peek('master') || {}).menu || []).filter(function (m) { return m.aktif !== false; }); }
   function menuOf(n) { return menu().filter(function (m) { return m.n.toLowerCase() === String(n).toLowerCase(); })[0]; }
+  // Satuan yang bisa dipilih untuk satu menu, ditulis "Duzz/Botol" di Pengaturan. Yang pertama bawaannya
+  function satuanMenu(n) { var m = menuOf(n); return m ? String(m.s || '').split('/').map(function (s) { return s.trim(); }).filter(Boolean) : []; }
   function satuan(k) { return (KAT.filter(function (x) { return x[0] === k; })[0] || ['', 'Paket'])[1]; }
   function th(t) { return 'rapat-' + t.slice(0, 4); }
   // File tempat data tersimpan. Data lama tanpa tanggal rapat tetap berada di file tahun yang sedang dibuka.
@@ -201,14 +203,19 @@
     return f;
   }
   function cellSel(k, opts, cur, chg, label) { return '<select class="select sm" data-k="' + k + '" data-chg="' + chg + '" aria-label="' + label + '">' + G.opts(opts, cur) + '</select>'; }
+  // Menu dengan beberapa satuan memakai pilihan, yang lain diketik
+  function selSatuan(x) {
+    var l = satuanMenu(x.n); if (l.length > 1) return cellSel('s', x.s && l.indexOf(x.s) < 0 ? l.concat(x.s) : l, x.s, 'rapat.riilSat', 'Satuan');
+    return '<input class="input sm sat" data-k="s" data-chg="rapat.riil" value="' + esc(x.s) + '" placeholder="Satuan" aria-label="Satuan" autocomplete="off">';
+  }
   function tabelRiil(f) {
     var ed = ['Makan', 'Minum', 'Perlengkapan'];
     return '<div id="rRiil">' + f.riil.map(function (x, i) {
       return '<div class="item-row" data-ri="' + i + '">' + cellSel('g', ed, x.g, 'rapat.riil', 'Jenis') + '<input class="input sm" data-k="n" data-chg="rapat.riilNama" list="ml_' + x.g + '" value="' + esc(x.n) + '" placeholder="Nama pesanan" aria-label="Nama pesanan" autocomplete="off">' +
-        cellSel('w', WAKTU.map(function (w) { return [w, w || 'Waktu']; }), x.w, 'rapat.riil', 'Waktu') + '<input class="input sm num" data-k="q" data-chg="rapat.riil" data-inp="rapat.ketik" type="number" min="0" inputmode="numeric" value="' + esc(x.q) + '" placeholder="Qty" aria-label="Jumlah"><input class="input sm sat" data-k="s" data-chg="rapat.riil" value="' + esc(x.s) + '" placeholder="Satuan" aria-label="Satuan" autocomplete="off">' +
+        cellSel('w', WAKTU.map(function (w) { return [w, w || 'Waktu']; }), x.w, 'rapat.riil', 'Waktu') + '<input class="input sm num" data-k="q" data-chg="rapat.riil" data-inp="rapat.ketik" type="number" min="0" inputmode="numeric" value="' + esc(x.q) + '" placeholder="Qty" aria-label="Jumlah">' + selSatuan(x) +
         '<input class="input sm num" data-k="h" data-chg="rapat.harga" data-inp="rapat.ketik" inputmode="numeric" value="' + (x.h ? G.nf(x.h) : '') + '" placeholder="Harga satuan" aria-label="Harga satuan (Rp)" autocomplete="off">' +
         '<button type="button" class="icon-btn" data-act="rapat.riilHapus" data-v="' + i + '" aria-label="Hapus baris">×</button></div>';
-    }).join('') + ed.map(function (g) { return '<datalist id="ml_' + g + '">' + menu().filter(function (m) { return m.g === g; }).map(function (m) { return '<option value="' + esc(m.n) + '">'; }).join('') + '</datalist>'; }).join('') + G.btn('Tambah pesanan', 'rapat.riilTambah', { cls: 'sm' }) + '</div>';
+    }).join('') + ed.map(function (g) { return '<datalist id="ml_' + g + '">' + menu().slice().sort(function (a, b) { return (b.g === g) - (a.g === g); }).map(function (m) { return '<option value="' + esc(m.n) + '">'; }).join('') + '</datalist>'; }).join('') + G.btn('Tambah pesanan', 'rapat.riilTambah', { cls: 'sm' }) + '</div>';
   }
   // Kenapa pesanannya masuk ke paket itu
   function alasan(f) {
@@ -421,7 +428,9 @@
     jabatan: function () { var l = R.f.jabatan, f = baca(); if (!f.dari || f.dari === l) { f.dari = f.jabatan; if ($('#r_dari')) $('#r_dari').value = f.dari; } },
     daftar: function () { var f = baca(); f.manual = false; f.pemohon = ''; segar('form'); },
     riil: function (el) { baca(); segar(el.getAttribute('data-k') === 'g' ? 'riil' : ''); },
-    riilNama: function (el) { var i = +el.closest('[data-ri]').getAttribute('data-ri'), f = baca(), m = menuOf(f.riil[i].n); delete f.riil[i].ke; delete f.riil[i].kx; if (m) { f.riil[i].n = m.n; f.riil[i].s = m.s; f.riil[i].g = m.g; if (!f.riil[i].w) f.riil[i].w = /siang/i.test(m.n) ? 'Siang' : /malam/i.test(m.n) ? 'Malam' : /sarapan/i.test(m.n) ? 'Pagi' : ''; } f.riil[i].h = hargaLalu(f.riil[i].n, f.riil[i].s); isiBlanko(f); segar('riil'); var q = $('[data-ri="' + i + '"] [data-k="q"]'); if (q && !q.value) q.focus(); },
+    riilNama: function (el) { var i = +el.closest('[data-ri]').getAttribute('data-ri'), f = baca(), m = menuOf(f.riil[i].n); delete f.riil[i].ke; delete f.riil[i].kx; if (m) { f.riil[i].n = m.n; f.riil[i].s = satuanMenu(m.n)[0] || ''; f.riil[i].g = m.g; if (!f.riil[i].w) f.riil[i].w = /siang/i.test(m.n) ? 'Siang' : /malam/i.test(m.n) ? 'Malam' : /sarapan/i.test(m.n) ? 'Pagi' : ''; } f.riil[i].h = hargaLalu(f.riil[i].n, f.riil[i].s); isiBlanko(f); segar('riil'); var q = $('[data-ri="' + i + '"] [data-k="q"]'); if (q && !q.value) q.focus(); },
+    // Harga per dus dan per botol berbeda, jadi harga yang terisi otomatis ikut diganti. Harga yang diketik sendiri tetap
+    riilSat: function (el) { var i = +el.closest('[data-ri]').getAttribute('data-ri'), l = R.f.riil[i].s, f = baca(), x = f.riil[i]; if (x.h && x.h === hargaLalu(x.n, l)) x.h = ''; if (!x.h) x.h = hargaLalu(x.n, x.s); isiBlanko(f); segar('riil'); },
     harga: function (el) { var h = uang(el.value); if (el.value.trim() && !h) G.toast('Harga satuan tidak terbaca. Contoh: 36.000', true); el.value = h ? G.nf(h) : ''; baca(); segar(); },
     // Pilihan untuk semua pesanan. Pilihan per pesanan dan jumlah yang diubah manual dihitung ulang
     konv: function (el) { var f = baca(); f.konv = el.value; f.auto = true; f.sim = ''; f.riil.forEach(function (x) { delete x.ke; delete x.kx; }); baca(); segar(); },

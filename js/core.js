@@ -39,8 +39,11 @@
 
   // ---------- Elemen form ----------
   G.fld = function (label, html, cls, hint) { return '<label class="fleet-fld ' + (cls || '') + '"><span>' + label + '</span>' + html + (hint ? '<small class="muted">' + hint + '</small>' : '') + '</label>'; };
+  // Jam selalu 24 jam (00:00 sampai 23:59). Isian jam bawaan browser mengikuti bahasa komputer dan bisa menampilkan AM/PM, jadi tidak dipakai.
+  // "13:30", "13.30", "1330", "730", dan "7" terbaca. 24:00 = 00:00. Kosong = tidak terbaca
+  G.jam24 = function (s) { var m = /^(\d{1,2})[:., ]?(\d{2})?$/.exec(String(s).trim()), j = m && +m[1], n = m && +(m[2] || 0); return !m || j > 24 || n > 59 || (j === 24 && n) ? '' : p2(j % 24) + ':' + p2(n); };
   G.inp = function (id, val, o) {
-    o = o || {};
+    o = o || {}; if (o.type === 'time') o = Object.assign({}, o, { type: 'text', mode: 'numeric', ph: 'Mis. 13:30', attr: (o.attr ? o.attr + ' ' : '') + 'data-jam maxlength="5"' });
     return '<input class="input" id="' + id + '" type="' + (o.type || 'text') + '" value="' + esc(val) + '"' + (o.ph ? ' placeholder="' + esc(o.ph) + '"' : '') + (o.chg ? ' data-chg="' + o.chg + '"' : '') +
       (o.list ? ' list="' + o.list + '"' : '') + (o.mode ? ' inputmode="' + o.mode + '"' : '') + (o.attr ? ' ' + o.attr : '') + ' autocomplete="off">';
   };
