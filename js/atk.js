@@ -2,26 +2,59 @@
  * ATK & Inventaris: permohonan barang kantor dan rumah dinas, memakai mesin js/reservasi.js.
  *  - atk-daftar          : daftar barang (terenkripsi) [{ id, jns: 'atk' | 'inventaris', g: kelompok, n, s: satuan, h: harga satuan, th: tahun harga bila lama, stok }]
  *                          stok yang belum diisi tidak punya nilai, jadi tampil sebagai tanda -
- *  - reservasi-atk-YYYY  : lok = ruangan atau lokasi barangnya, b[].lk = keterangan barang
+ *  - reservasi-atk-YYYY  : lok = ruangan atau lokasi barangnya, b[].lk = keterangan barang, pot = { id barang: jumlah yang sudah diambil dari stok }
+ * Reservasi langsung mengurangi stok. Yang batal atau yang jumlahnya berubah dikembalikan ke stok. Barang yang stoknya belum diisi tidak dihitung.
+ * Inventaris yang selesai dikirim dicatat di rumah atau lokasinya lewat G.mod.rdp.taruh().
  */
 (function (root) {
   'use strict';
   var G = root.GS, esc = G.esc, S = { bln: '' }, NAMA = { atk: 'ATK', inventaris: 'Inventaris' };
 
-  function daftar(k) { return (DB.peek('atk-daftar') || []).filter(function (x) { return x.jns === k && x.aktif !== false; }); }
+  function semuaB() { return DB.peek('atk-daftar') || []; }
+  function daftar(k) { return semuaB().filter(function (x) { return x.jns === k && x.aktif !== false; }); }
+  // Di pilihan barang, yang ada stoknya didahulukan
+  function pilihan(k) { var l = daftar(k); return l.filter(function (x) { return x.stok > 0; }).concat(l.filter(function (x) { return !(x.stok > 0); })); }
+  function bulat(n) { return Math.round(n * 1000) / 1000; }
+  // Yang diambil dari stok oleh reservasi r. lama = reservasi sebelum diubah, yang jatahnya masih bisa dipakai lagi
+  function ambil(r, lama) {
+    var o = {}, pl = (lama && lama.pot) || {}; if (r.status === 'Batal') return o;
+    (r.b || []).forEach(function (b) {
+      var x = daftar(r.jns).filter(function (z) { return z.n === b.n; })[0], q = +(r.status === 'Selesai' && b.r != null ? b.r : b.q) || 0, sisa;
+      if (!x || x.stok == null) return; sisa = x.stok + (pl[x.id] || 0) - (o[x.id] || 0); q = bulat(Math.min(q, Math.max(0, sisa))); if (q > 0) o[x.id] = bulat((o[x.id] || 0) + q);
+    });
+    return o;
+  }
   function atur(bln) { bln = bln || S.bln || G.today().slice(0, 7); return { k: '', ttd: G.atur('layanan', bln).ttd }; }
   function jenis(o, ph, satuan) {
     return Object.assign({ barang: true, stok: 'atk.stok', tambah: '+ Tulis sendiri', prio: true, mohon: true, harga: true, katalogT: 'Pilih barang', barisT: 'Barang yang diminta', katalogKosong: 'Belum ada barang dipilih.',
-      katalog: function () { return daftar(o.k); }, baru: { q: 1 }, pdf: function (r, d) { return R.mohon(r, d); },
+      katalog: function () { return pilihan(o.k); }, baru: { q: 1 }, pdf: function (r, d) { return R.mohon(r, d); },
       kolom: [{ k: 'n', t: 'Nama barang', w: 6, hp: 5, wajib: true }, { k: 'lk', t: ph, w: 6 }, { k: 'q', t: 'Jumlah', w: 2, num: true }, { k: 's', t: 'Satuan', w: 2, saran: satuan }, { k: 'h', t: 'Harga satuan', w: 2, num: true }] }, o);
   }
   var R = G.rsv.daftar({
-    id: 'atk', nama: 'ATK & Inventaris', ket: 'Permohonan alat tulis kantor dan inventaris', data: ['atk-daftar'], perlu: ['rdp'], area: [], atur: atur, tanpaSpk: true,
+    id: 'atk', nama: 'ATK & Inventaris', ket: 'Permohonan alat tulis kantor dan inventaris', data: ['atk-daftar', 'ac'], perlu: ['rdp', 'atk-daftar', 'inventaris'], area: [], atur: atur, tanpaSpk: true,
     jenis: [
       jenis({ k: 'atk', t: 'ATK', kepala: function () { return 'Alat tulis kantor (ATK)'; }, cariPh: 'Cari, mis. kertas, pulpen, map…', lok: 'Untuk ruangan', lokPh: 'Boleh dikosongkan' }, 'Keterangan, mis. warna', ['Pcs', 'Rim', 'Kotak', 'Pack', 'Set', 'Blok']),
-      jenis({ k: 'inventaris', t: 'Inventaris', kepala: function () { return 'Inventaris'; }, cariPh: 'Cari, mis. meja, kursi, lemari…', lok: 'Lokasi', lokPh: 'Ketik ruangan kantor atau alamat RDP', lokWajib: true, saranLok: function () { return G.mod.rdp.rumah().map(function (h) { return h.alamat; }); } }, 'Keterangan, mis. pengganti yang rusak', ['Unit', 'Set', 'Pcs'])
+      jenis({ k: 'inventaris', t: 'Inventaris', kepala: function () { return 'Inventaris'; }, cariPh: 'Cari, mis. meja, kursi, lemari…', lok: 'Lokasi', lokPh: 'Ketik ruangan kantor atau alamat RDP', lokWajib: true, saranLok: function () { return G.mod.rdp.tempat(); } }, 'Keterangan, mis. pengganti yang rusak', ['Unit', 'Set', 'Pcs'])
     ],
     lokasi: function () { return []; },
+    turut: function (r, lama) { return { pot: ambil(r, lama) }; },
+    ikut: function (r, lama) {
+      var p = r.pot || {}, q = (lama && lama.pot) || {}, d = {}, ch = {}; Object.keys(p).concat(Object.keys(q)).forEach(function (i) { d[i] = bulat((p[i] || 0) - (q[i] || 0)); });
+      if (Object.keys(d).some(function (i) { return d[i]; })) ch['atk-daftar'] = function (l) { return l.map(function (x) { return d[x.id] && x.stok != null ? Object.assign({}, x, { stok: Math.max(0, bulat(x.stok - d[x.id])) }) : x; }); };
+      return r.jns === 'inventaris' ? Object.assign(ch, G.mod.rdp.taruh(r, lama)) : ch;
+    },
+    // Barang yang sudah tercatat di lokasinya, lalu yang diambil dari stok gudang dan yang kurang
+    info: function (f, j) {
+      var w = [], ln = R.satu(f.id), dr = [], kr = [], p = ambil({ jns: f.jns, b: f.b, status: '' }, ln), n = {}, l = j.k === 'inventaris' && f.lok ? G.mod.rdp.isiLokasi(f.lok) : [];
+      if (l.length) w.push('Sudah ada di ' + f.lok + ': ' + l.map(function (x) { return x.n + ' ' + G.nf(x.q); }).join(', ') + '.');
+      f.b.forEach(function (b) { if (b.n && b.q > 0) n[b.n] = (n[b.n] || 0) + b.q; });
+      daftar(j.k).forEach(function (x) {
+        if (!n[x.n] || x.stok == null) return; var m = p[x.id] || 0, ss = bulat(x.stok + (((ln || {}).pot || {})[x.id] || 0) - m);
+        if (m) dr.push(x.n + ' ' + G.nf(m) + ' (sisa ' + G.nf(ss) + ')'); if (n[x.n] > m) kr.push(x.n + ' kurang ' + G.nf(bulat(n[x.n] - m)));
+      });
+      if (dr.length) w.push('Diambil dari stok gudang: ' + dr.join(', ') + '.');
+      return (w.length ? '<div class="note">' + w.map(function (s) { return '<div>' + esc(s) + '</div>'; }).join('') + '</div>' : '') + (kr.length ? '<div class="note warn">Stok gudang tidak cukup: ' + esc(kr.join(', ')) + '. Permohonan tetap bisa disimpan untuk pengadaan.</div>' : '');
+    },
     riwayat: async function () {
       var t = R.bulan(S.bln).reduce(function (a, r) { return a + R.nilai(r); }, 0);
       return { ket: t ? 'Perkiraan biaya ' + G.rp(t) : '', tab: '<span class="spacer"></span>' + R.tombol(S.bln), isi: R.riwayat(S.bln) };
@@ -58,5 +91,8 @@
     G.closeDrawer(); G.bacaIsian('atk'); return G.render();
   }
 
-  G.mod.atk = { bln: function (el) { S.bln = el.getAttribute('data-v'); G.render(); }, muat: function () { return R.muat(); }, stok: stok, stokSimpan: stokSimpan };
+  G.mod.atk = {
+    // Dari Daftar RDP: rumah dan penghuninya langsung terisi
+    mulai: function (o) { return R.mulai(Object.assign({ jns: 'inventaris' }, o)); },
+    bln: function (el) { S.bln = el.getAttribute('data-v'); G.render(); }, muat: function () { return R.muat(); }, stok: stok, stokSimpan: stokSimpan };
 })(typeof self !== 'undefined' ? self : this);
