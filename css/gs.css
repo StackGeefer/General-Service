@@ -3,8 +3,8 @@
 .nav-ext .ext { opacity: .6; }
 .input, .select, textarea.input { width: 100%; font-size: 14px; }
 .input[type="file"] { padding: 7px 9px; }
-/* Safari iPhone: kolom tanggal dan jam tetap setinggi kolom lain saat kosong, dan tidak melebar keluar */
-.input[type="date"], .input[type="time"] { -webkit-appearance: none; appearance: none; min-width: 0; }
+/* Safari iPhone: kolom tanggal tetap setinggi kolom lain saat kosong, dan tidak melebar keluar */
+.input[type="date"] { -webkit-appearance: none; appearance: none; min-width: 0; }
 .input::-webkit-date-and-time-value { min-width: 0; height: 1.5em; margin: 0; text-align: left; }
 textarea.input { resize: vertical; }
 .kpis { margin-bottom: 14px; }
