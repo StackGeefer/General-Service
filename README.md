@@ -24,6 +24,13 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 
 Monitoring Kontrak dan Realisasi RK disembunyikan sampai data SAP siap. Datanya tetap tersimpan dan tetap dipakai untuk vendor serta nomor kontrak di PDF. Owner atau Co-Owner bisa menampilkannya lagi di Pengaturan > Menu yang ditampilkan. Pilihannya ada di `master.fitur`, dan elemen menu yang ikut disembunyikan diberi `data-fitur` di `index.html`. Cleaning Service dan Babat disembunyikan dengan cara yang sama (`master.fitur.bersih`).
 
+## Pembuat dan sejarah
+
+- `DB.save` memanggil `G.catat` untuk semua berkas `krp-*`, `rapat-*`, dan `reservasi-*`, jadi menu baru tidak perlu mencatat sendiri. Isinya: `cby` dan `cat` (akun dan waktu pembuatan), `by` dan `at` (perubahan terakhir dari `G.cap`), serta `sej` (sejarah, paling banyak 40 terakhir).
+- Print surat jalan masuk ke sejarah, tetapi tidak mengubah Last edit. Yang dicatat nama isian yang berubah, bukan nilai lamanya.
+- **Pakai lagi** membuat data baru, jadi pembuat dan sejarahnya mulai dari awal. Data dari Excel atau cadangan lama yang pembuatnya tidak diketahui tidak diberi Created by.
+- Isian baru perlu nama di `ISI` (`js/core.js`). Tanpa itu, sejarahnya tertulis "isian lain".
+
 ## Beranda
 
 - `js/beranda.js` tidak menyimpan data sendiri. Tiap modul menyediakan isinya: `G.mod.krp`, `G.mod.rapat`, `G.mod.rdp`, dan `G.rsv.layanan()`.
