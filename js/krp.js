@@ -59,6 +59,11 @@
   function isiSurat(r) { return SURAT.map(function (k) { return String(r[k[0]] || ''); }); }
   function berubah(r) { var s = isiSurat(r); return r.ctk ? SURAT.filter(function (k, i) { return s[i] !== r.ctk.s[i]; }).map(function (k) { return k[1]; }) : []; }
   function belumCetak(t) { return daftar(t).filter(function (r) { return r.status === 'Terjadwal' && (!r.ctk || berubah(r).length); }); }
+  // Surat dari print terakhir di tanggal itu, untuk dibatalkan. Kosong kalau semuanya memang sudah harus diprint lagi
+  function printAkhir(t) {
+    var l = daftar(t).filter(function (r) { return r.status === 'Terjadwal' && r.ctk; }), at = l.reduce(function (a, r) { return r.ctk.at > a ? r.ctk.at : a; }, '');
+    l = l.filter(function (r) { return r.ctk.at === at; }); return l.some(function (r) { return !berubah(r).length; }) ? l : [];
+  }
   function noSurat(r) { return r.spj ? String(r.spj).padStart(4, '0') + '/' + r.tgl.slice(0, 4) : ''; }
   function spjMaks(l) { return l.reduce(function (a, r) { return Math.max(a, r.spj || 0); }, 0); }
   async function spjAkhir(th) { var ns = await DB.names('krp-' + th); await Promise.all(ns.map(function (n) { return DB.get(n); })); return Math.max(((DB.peek('master') || {}).krpNo || {})[th] || 0, spjMaks(gabung(ns))); }
@@ -153,20 +158,21 @@
   function kartuHari() {
     var t = G.today(), b = besok(), dua = dekat();
     function salin(h, l) { var n = daftar(h).length; return G.btn(l + ' (' + n + ')', 'krp.copyHari', { cls: 'success', v: h, dis: !n }); }
-    return '<div class="card card-pad" id="krpHari"><div class="salin2">' + salin(t, 'Copy Hari Ini') + salin(b, 'Copy Besok') + (G.canEdit() ? tblPrint(t, 'Hari Ini') + tblPrint(b, 'Besok') : '') + '</div><div class="harih"><button type="button" class="icon-btn" data-act="krp.geser" data-v="-1" aria-label="' + (dua ? 'Kemarin' : 'Hari sebelumnya') + '">‹</button><div class="harit"><b>' + (dua ? 'Hari ini dan besok' : esc(G.fmtHari(K.hari).split(',')[0])) + '</b><span class="muted">' + (dua ? esc(G.fmtShort(t) + ' dan ' + G.fmtShort(b)) : esc(G.fmtDate(K.hari))) + '</span></div><button type="button" class="icon-btn" data-act="krp.geser" data-v="1" aria-label="' + (dua ? 'Lusa' : 'Hari berikutnya') + '">›</button></div>' +
+    return '<div class="card card-pad" id="krpHari"><div class="salin2">' + salin(t, 'Copy Hari Ini') + salin(b, 'Copy Besok') + (G.canEdit() ? tblPrint(t, 'Hari Ini') + tblPrint(b, 'Besok') + tblBatal(t, ' k1') + tblBatal(b, ' k2') : '') + '</div><div class="harih"><button type="button" class="icon-btn" data-act="krp.geser" data-v="-1" aria-label="' + (dua ? 'Kemarin' : 'Hari sebelumnya') + '">‹</button><div class="harit"><b>' + (dua ? 'Hari ini dan besok' : esc(G.fmtHari(K.hari).split(',')[0])) + '</b><span class="muted">' + (dua ? esc(G.fmtShort(t) + ' dan ' + G.fmtShort(b)) : esc(G.fmtDate(K.hari))) + '</span></div><button type="button" class="icon-btn" data-act="krp.geser" data-v="1" aria-label="' + (dua ? 'Lusa' : 'Hari berikutnya') + '">›</button></div>' +
       (dua ? hHari(t, 'Hari ini') + hHari(b, 'Besok') : hHari(K.hari, '')) + '</div>';
   }
   // Hanya surat baru atau yang isinya berubah yang dihitung. Terbuka lagi begitu ada tambahan atau perubahan
-  function tblPrint(t, nm, cls) { var n = belumCetak(t).length, ada = daftar(t).some(function (r) { return r.ctk; }); return G.btn(n || !ada ? 'Print ' + nm + ' (' + n + ')' : nm + ' sudah diprint', 'krp.cetakHari', { cls: 'primary' + (cls || ''), v: t, dis: !n, title: 'Print surat jalan yang baru atau berubah' }); }
+  function tblPrint(t, nm, cls) { var n = belumCetak(t).length; return G.btn('Print ' + nm + ' (' + n + ')', 'krp.cetakHari', { cls: 'primary' + (cls || ''), v: t, dis: !n, title: 'Print surat jalan yang baru atau berubah' }); }
+  function tblBatal(t, cls) { var n = printAkhir(t).length; return n ? G.btn('Batalkan Print', 'krp.cetakBatal', { cls: 'danger primary' + cls, v: t, title: 'Kembalikan ' + n + ' surat dari print terakhir menjadi belum diprint' }) : ''; }
   function hCetak(r) {
     var g = berubah(r); if (!G.canEdit() || r.status !== 'Terjadwal' || r.tgl < G.today()) return '';
     return '<div class="krp-ctk small">' + (g.length ? G.badge('Print ulang', 'warn') + '<span>Berubah: ' + esc(g.join(', ')) + '</span>' : r.ctk ? G.badge('Sudah diprint', 'ok') + '<span class="muted">' + esc(G.stampTxt(r.ctk.at)) + '</span>' : G.badge('Belum diprint', 'ro')) +
-      (r.ctk && !g.length ? G.btn('Print lagi', 'krp.cetakSatu', { cls: 'sm', id: r.id }) : G.btn('Tandai sudah diprint', 'krp.cetakTandai', { cls: 'sm', id: r.id, title: 'Untuk surat yang sudah diprint dengan cara lain' })) + '</div>';
+      G.btn(r.ctk && !g.length ? 'Print lagi' : 'Print', 'krp.cetakSatu', { cls: 'sm', id: r.id }) + '</div>';
   }
   // Request satu tanggal. nama = 'Hari ini' atau 'Besok', kosong untuk tanggal lain
   function hHari(t, nama) {
     var l = daftar(t), j = nama === 'Besok' ? [] : jalan(t);
-    return '<section class="krp-hari">' + (nama ? '<h4 class="section-title">' + nama + ', ' + esc(G.fmtHari(t)) + (l.length ? ' (' + l.length + ')' : '') + '</h4>' : l.length ? G.btn('Copy ' + G.fmtShort(t) + ' (' + l.length + ')', 'krp.copyHari', { cls: 'full', v: t }) + (G.canEdit() && t > G.today() ? tblPrint(t, G.fmtShort(t), ' full') : '') : '') +
+    return '<section class="krp-hari">' + (nama ? '<h4 class="section-title">' + nama + ', ' + esc(G.fmtHari(t)) + (l.length ? ' (' + l.length + ')' : '') + '</h4>' : l.length ? G.btn('Copy ' + G.fmtShort(t) + ' (' + l.length + ')', 'krp.copyHari', { cls: 'full', v: t }) + (G.canEdit() && t > G.today() ? tblPrint(t, G.fmtShort(t), ' full') + tblBatal(t, ' full') : '') : '') +
       (l.length ? '<div class="krp-list">' + l.map(function (r, i) {
         return '<div class="krp-it"><pre>' + esc(blok(r, i + 1)) + '</pre><div class="krp-meta small muted">' + esc([r.fungsi, r.user, r.keperluan, r.pax ? r.pax + ' orang' : '', r.status === 'Selesai' ? 'Selesai' : ''].filter(Boolean).join(' · ')) + '</div>' + hCetak(r) + hBasi(r) + '<div class="fleet-acts">' +
           G.btn('Copy', 'krp.copy', { cls: 'sm', id: r.id }) + G.btn('Surat Jalan', 'krp.surat', { cls: 'sm', id: r.id, title: 'Unduh Surat Perintah Perjalanan' }) + (G.canEdit() ? G.btn('Ubah', 'krp.ubahData', { cls: 'sm', id: r.id }) + G.btn('Pakai lagi', 'krp.salin', { cls: 'sm', id: r.id, title: 'Buat request baru dengan isi yang sama' }) + G.btn('Hapus', 'krp.hapus', { cls: 'sm danger', id: r.id }) : '') + '</div></div>';
@@ -242,7 +248,7 @@
     return { no: noSurat(r), th: r.tgl.slice(0, 4), driver: r.driver, nopol: r.nopol, unit: r.unit, untuk: 'Melayani ' + r.sebut + (r.keperluan ? ', ' + r.keperluan : ''), dari: r.asal || r.rute.split(' - ')[0], ke: (r.tujuan || r.rute.split(' - ')[1] || '') + (r.balik ? ' (pulang pergi)' : ''), jam: r.jam, tgl: r.tgl, user: r.user, petugas: p ? p.nama : '' };
   }
   // Print semua surat yang baru atau berubah di satu tanggal, atau satu surat saja (id) walau sudah pernah diprint.
-  // Browser tidak memberi tahu apakah print jadi atau dibatalkan, jadi ditanyakan sebelum ditandai
+  // Langsung dicatat sudah diprint begitu tombolnya diklik. Kalau print-nya tidak jadi, pengguna menekan Batalkan Print
   async function cetak(t, id) {
     function pilih() { return id ? [cari(id)].filter(Boolean) : belumCetak(t); }
     G.loading('Memeriksa perubahan…');
@@ -251,16 +257,23 @@
     if (l.some(function (r) { return !r.spj; })) { if (!(await bernomor(t))) return; l = pilih(); }
     isi = l.map(function (r) { return { id: r.id, s: isiSurat(r) }; });
     var nm = 'Surat Jalan ' + t + (l.length === 1 ? ' No ' + noSurat(l[0]).slice(0, 4) : ''), pdf = await G.pdfJalan(nm, l.map(dataSurat), true); if (!pdf) return;
+    isi = isi.filter(function (z) { var r = cari(z.id); return r && (!r.ctk || berubah(r).length); });
+    if (isi.length) await tandai(t, isi);
     try { await G.printPdf(pdf, nm); } catch (e) { console.warn(e.message); G.printSelesai(); G.download(new Blob([pdf], { type: 'application/pdf' }), nm + '.pdf', 'Jendela print tidak terbuka. PDF diunduh, silakan print dari sana'); }
-    var ya = await G.ask(l.length > 1 ? l.length + ' surat jalan sudah tercetak?' : 'Surat jalan sudah tercetak?', '<ul class="lst">' + l.map(function (r) { return '<li><span><b>No. ' + esc(noSurat(r)) + '</b><small class="muted">' + esc(r.sebut + (r.driver ? ' · ' + r.driver : '')) + '</small></span></li>'; }).join('') + '</ul><p class="muted small">Yang sudah tercetak tidak ikut diprint lagi, kecuali isinya berubah.</p>', 'Sudah tercetak', false, 'Belum');
-    G.printSelesai(); if (ya) await tandai(t, isi);
   }
-  // Tanpa G.cap, supaya peringatan kendaraan atau driver yang berubah (basi) tidak ikut hilang
-  async function tandai(t, isi) {
-    var ch = {}, c = { at: new Date().toISOString(), by: G.me() };
-    ch[bln(t)] = function (l) { return l.map(function (r) { var z = isi.filter(function (x) { return x.id === r.id; })[0]; return z ? Object.assign({}, r, { ctk: Object.assign({ s: z.s }, c) }) : r; }); };
+  // Tanpa G.cap, supaya peringatan kendaraan atau driver yang berubah (basi) tidak ikut hilang. ctk.lalu = catatan print sebelumnya
+  async function catatCetak(t, ubah, pesan) {
+    var ch = {}; ch[bln(t)] = function (l) { return l.map(ubah); };
     G.loading('Menyimpan…');
-    try { await DB.save(ch, 'kendaraan KRP'); G.bacaIsian(G.route()); G.toast(isi.length + ' surat jalan ditandai sudah diprint'); await G.render(); } catch (e) { G.toast('Tanda print belum tersimpan. ' + e.message, true); } finally { G.loading(false); }
+    try { await DB.save(ch, 'kendaraan KRP'); G.bacaIsian(G.route()); G.toast(pesan); await G.render(); } catch (e) { G.toast('Status print belum tersimpan. ' + e.message, true); } finally { G.loading(false); }
+  }
+  function tandai(t, isi) {
+    var at = new Date().toISOString(), by = G.me();
+    return catatCetak(t, function (r) { var z = isi.filter(function (x) { return x.id === r.id; })[0]; return z ? Object.assign({}, r, { ctk: Object.assign({ s: z.s, at: at, by: by }, r.ctk ? { lalu: r.ctk } : {}) }) : r; }, isi.length + ' surat jalan dicatat sudah diprint');
+  }
+  async function batalCetak(t) {
+    var l = printAkhir(t); if (!l.length) return;
+    return catatCetak(t, function (r) { var z = l.filter(function (x) { return x.id === r.id && r.ctk && x.ctk.at === r.ctk.at; })[0]; if (!z) return r; r = Object.assign({}, r); if (r.ctk.lalu) r.ctk = r.ctk.lalu; else delete r.ctk; return r; }, 'Print dibatalkan. ' + l.length + ' surat jalan kembali belum diprint');
   }
 
   // Atas permintaan pengguna, request yang tidak jadi langsung dihapus, tanpa status batal. Isinya masih ada di riwayat commit data/
@@ -423,7 +436,7 @@
       if (G.route() === 'krp') { await muat(K.hari); segarForm(); segarHari(); $('#krpForm').scrollIntoView({ block: 'start' }); } else location.hash = '#/krp'; G.toast('Periksa tanggalnya, lalu simpan');
     },
     cetakHari: function (el) { return cetak(el.getAttribute('data-v')); }, cetakSatu: function (el) { var r = cari(el.getAttribute('data-id')); return r && cetak(r.tgl, r.id); },
-    cetakTandai: function (el) { var r = cari(el.getAttribute('data-id')); return r && tandai(r.tgl, [{ id: r.id, s: isiSurat(r) }]); },
+    cetakBatal: function (el) { return batalCetak(el.getAttribute('data-v')); },
     sesuaikan: async function (el) {
       var r = cari(el.getAttribute('data-id')), b = r && basi(r).b, ch = {}; if (!r) return;
       ch[bln(r.tgl)] = function (l) { return l.map(function (x) { return x.id === r.id ? G.cap(Object.assign({}, x, b)) : x; }); };

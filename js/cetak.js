@@ -184,7 +184,7 @@
   }
 
   // Buka jendela print browser untuk isi PDF. Tiap halaman digambar dulu, karena PDF tidak boleh dibuka di dalam halaman ini (lihat CSP).
-  // Gambarnya dibiarkan sampai G.printSelesai, karena di HP jendela print masih membacanya sesudah print() selesai
+  // Gambarnya dibiarkan sampai halaman disentuh lagi, karena di HP jendela print masih membacanya sesudah print() selesai
   G.printPdf = async function (isi, judul) {
     var w = G.$('#cetak') || document.body.appendChild(Object.assign(document.createElement('div'), { id: 'cetak' })), lama = document.title;
     G.loading('Menyiapkan print…');
@@ -198,6 +198,7 @@
       c.width = c.height = 0; pdf.destroy();
     } finally { G.loading(false); }
     document.documentElement.classList.add('mencetak'); document.title = judul;
+    ['pointerdown', 'keydown'].forEach(function (k) { root.addEventListener(k, G.printSelesai, { capture: true, once: true }); });
     try { root.print(); } finally { document.title = lama; }
   };
   G.printSelesai = function () { document.documentElement.classList.remove('mencetak'); if (G.$('#cetak')) G.$('#cetak').innerHTML = ''; };

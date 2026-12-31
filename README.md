@@ -7,7 +7,7 @@ Website General Service (GS): request kendaraan KRP, reservasi tatap muka, rumah
 | Menu | Isi |
 | --- | --- |
 | Beranda | Jadwal hari ini dan besok, yang perlu ditindaklanjuti, 7 hari ke depan, ringkasan bulan ini dan bulan lalu, serta pengingat keamanan data untuk Owner |
-| Kendaraan KRP | Request per tanggal atau lebih dari sehari, tombol **Copy Hari Ini** dan **Copy Besok** beserta daftarnya, **Print Hari Ini** dan **Print Besok** untuk surat jalan yang baru atau berubah saja, peringatan unit rusak, bentrok, dan SIM habis |
+| Kendaraan KRP | Request per tanggal atau lebih dari sehari, tombol **Copy Hari Ini** dan **Copy Besok** beserta daftarnya, **Print Hari Ini** dan **Print Besok** untuk surat jalan yang baru atau berubah saja (langsung tercatat sudah diprint, **Batalkan Print** mengembalikannya), peringatan unit rusak, bentrok, dan SIM habis |
 | Riwayat KRP | Daftar dan rekap per bulan atau setahun menurut fungsi, tujuan, kendaraan, dan driver, lengkap ke Excel. Tombol **Surat Jalan** menerbitkan Surat Perintah Perjalanan dengan nomor otomatis. Saat diprint, satu A4 berisi dua surat dari dua request berbeda |
 | Data Kendaraan | Kondisi unit, mobil pengganti, dan driver. **Perbarui dari Excel** membaca file kondisi kendaraan dari vendor dan data driver My Trucking. Request mendatang yang kendaraan atau drivernya berubah ditandai di Beranda dan bisa disesuaikan |
 | Layanan Service | Reservasi menurut Kebutuhan Operasional nomor 1-6 di kontrak: makanan dan minuman rapat (membuka Rapat Tatap Muka), pantry kantor dan mess, events, operasional RDP, mess Medan, dan reimbursable cost |
