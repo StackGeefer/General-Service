@@ -124,7 +124,9 @@
     for (var n = 0; ; n++) {
       var gh = mode() === 'github', T = gh ? await sync() : null, files = Object.assign({}, typeof extra === 'function' ? await extra(T) : extra), next = {}, ks = Object.keys(changes);
       var lama = await Promise.all(ks.map(function (k) { return gh ? buka(k, T) : get(k); }));
-      for (var i = 0; i < ks.length; i++) { next[ks[i]] = changes[ks[i]](JSON.parse(JSON.stringify(lama[i]))); files[path(ks[i])] = await Vault.encrypt(S.key, next[ks[i]]); }
+      for (var i = 0; i < ks.length; i++) next[ks[i]] = changes[ks[i]](JSON.parse(JSON.stringify(lama[i])));
+      G.catat(ks, lama, ks.map(function (k) { return next[k]; }));
+      for (i = 0; i < ks.length; i++) files[path(ks[i])] = await Vault.encrypt(S.key, next[ks[i]]);
       try {
         if (gh) await commit(T, files, label);
         else { var o = {}; for (var p in files) o['f:' + p] = files[p]; await Store.setAll(o); }

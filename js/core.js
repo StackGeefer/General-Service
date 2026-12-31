@@ -310,6 +310,43 @@
   G.canManage = function () { return !!G.S.user && Vault.canManage(G.S.user.role); };
   G.me = function () { return G.S.user ? G.S.user.name : ''; };
   G.cap = function (r) { return Object.assign(r, { at: new Date().toISOString(), by: G.me() }); };
+  // Sejarah tiap request dan reservasi: cby, cat = akun dan waktu pembuatan, by, at = perubahan terakhir, sej = [{ at, by, a: apa yang berubah }].
+  // Dipanggil DB.save untuk semua penyimpanan, jadi menu tidak perlu mencatat sendiri. Mengubah isi baru di tempat
+  var ISI = { tgl: 'tanggal', sampai: 'tanggal sampai', tgl2: 'tanggal sampai', jam: 'jam', jam1: 'jam', jam2: 'jam', fungsi: 'fungsi', user: 'nama user', pemohon: 'nama pemohon', jab: 'jabatan', jabatan: 'jabatan', sebut: 'yang dilayani', keperluan: 'keperluan', pax: 'jumlah penumpang', peserta: 'jumlah peserta', asal: 'asal', tujuan: 'tujuan', balik: 'pulang pergi', unit: 'kendaraan', nopol: 'nomor polisi', driver: 'driver', hp: 'No. HP', catatan: 'catatan', ket: 'catatan', judul: 'judul', keg: 'kegiatan', lok: 'lokasi', pic: 'petugas', zona: 'zona', prio: 'prioritas', nomor: 'nomor surat', nomorKons: 'nomor surat', jns: 'jenis pekerjaan', l: 'daftar lokasi', b: 'rincian', riil: 'pesanan', blanko: 'Blanko', fee: 'fee', konv: 'konversi', ruang: 'ruang', layout: 'layout', infocus: 'fasilitas', vip: 'fasilitas', lain: 'fasilitas', cc: 'pembebanan', gl: 'pembebanan', wbs: 'pembebanan', minta: 'tanggal permintaan', tglMinta: 'tanggal permintaan', kepada: 'tujuan surat', perihal: 'perihal', setuju: 'tanda tangan', setujuj: 'tanda tangan', proses: 'tanda tangan', prosesj: 'tanda tangan' };
+  var BUKAN = ['id', 'no', 'at', 'by', 'cby', 'cat', 'sej', 'dibuat', 'urut', 'spj', 'ctk', 'ketik', 'rute', 'sls', 'status', 'auto', 'sim'];
+  G.beda = function (o, r) {
+    var a = [], f = G.uniq(Object.keys(o).concat(Object.keys(r)).filter(function (k) { return BUKAN.indexOf(k) < 0 && !G.samaIsi(o[k], r[k]); }).map(function (k) { return ISI[k] || 'isian lain'; }));
+    if (o.status !== r.status) a.push('Status menjadi ' + r.status); else if (!G.samaIsi(o.sls, r.sls)) a.push('Hasil pekerjaan diubah');
+    if (f.length) a.push('Diubah: ' + f.join(', '));
+    if ((o.ctk || {}).at !== (r.ctk || {}).at) a.push(r.ctk && (!o.ctk || r.ctk.at > o.ctk.at) ? 'Surat jalan diprint' : 'Print surat jalan dibatalkan');
+    return a.join('. ');
+  };
+  G.catat = function (nama, lama, baru) {
+    var ada = {}, kini = new Date().toISOString(); nama = nama.map(function (n, i) { return /^(krp|rapat|reservasi)-/.test(n) ? i : -1; }).filter(function (i) { return i >= 0; });
+    nama.forEach(function (i) { lama[i].forEach(function (r) { ada[r.id] = r; }); });
+    nama.forEach(function (i) {
+      baru[i].forEach(function (r) {
+        var o = ada[r.id], t;
+        // Baris baru yang sudah lama dicap berasal dari cadangan, jadi pembuatnya tidak diganti
+        if (!o) { if (!r.cby && r.at && new Date(kini) - new Date(r.at) < 12e4) { r.cby = r.by; r.cat = r.at; } return; }
+        ['cby', 'cat', 'sej'].forEach(function (k) { if (o[k] && !r[k]) r[k] = o[k]; });
+        if ((t = G.beda(o, r))) r.sej = (r.sej || []).concat([{ at: kini, by: G.me(), a: t }]).slice(-40);
+      });
+    });
+  };
+  function diubah(r) { return !!r.at && r.at !== r.cat; }
+  function olehTxt(n, t) { return esc(n || '-') + (t ? ' · <i>' + esc(G.stampTxt(t)) + '</i>' : ''); }
+  // Dua baris di daftar. act = tombol yang membuka sejarahnya
+  G.oleh = function (r, act) {
+    var h = (r.cby ? '<span>Created by: ' + olehTxt(r.cby, r.cat) + '</span>' : '') + (diubah(r) ? '<span>Last edit: ' + olehTxt(r.by, r.at) + '</span>' : ''); if (!h) return '';
+    return act ? '<button type="button" class="oleh" data-act="' + act + '" data-id="' + esc(r.id) + '" title="Lihat sejarah perubahan">' + h + '</button>' : '<div class="oleh">' + h + '</div>';
+  };
+  G.sejarah = function (r) {
+    var s = r.sej || [], l = s.slice().reverse(); if (r.at && diubah(r) && !s.length) l.push({ at: r.at, by: r.by, a: 'Terakhir diubah' }); if (r.cby) l.push({ at: r.cat, by: r.cby, a: 'Dibuat' });
+    return l.length ? '<div class="sejarah"><h4 class="section-title">Sejarah</h4><ul class="lst">' + l.map(function (x) { return '<li><span>' + esc(x.a) + '<small class="muted">' + olehTxt(x.by, x.at) + '</small></span></li>'; }).join('') + '</ul></div>' : '';
+  };
+  G.olehK = [['Created by', 22], ['Created at', 18], ['Last edit by', 22], ['Last edit at', 18]];
+  G.olehX = function (r) { var u = diubah(r); return [r.cby || '', G.stampTxt(r.cat), u ? r.by : '', u ? G.stampTxt(r.at) : '']; };
   // Ubah banyak baris sekaligus. berkas(r) = file tempat baris itu tersimpan. Baris yang statusnya sudah diubah orang lain dilewati
   G.ubahBanyak = function (l, berkas, isi) {
     var st = {}, ch = {}; l.forEach(function (r) { st[r.id] = r.status; ch[berkas(r)] = function (a) { return a.map(function (x) { return st[x.id] && x.status === st[x.id] ? G.cap(Object.assign({}, x, isi)) : x; }); }; }); return ch;
