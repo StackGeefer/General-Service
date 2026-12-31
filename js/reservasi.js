@@ -1,5 +1,5 @@
 /*
- * Reservasi pekerjaan: satu mesin untuk menu Layanan Service, Listrik dan AC, serta Perbaikan LTC (juga Cleaning Service dan Babat, yang disembunyikan).
+ * Reservasi pekerjaan: satu mesin untuk menu Layanan Service, Listrik dan AC, Perbaikan LTC, serta ATK & Inventaris (juga Cleaning Service dan Babat, yang disembunyikan).
  * Isinya form, daftar harian dengan Copy, penyelesaian pekerjaan, dan menu Riwayat yang dipakai bersama dengan Rapat Tatap Muka.
  *  - reservasi-<menu>-YYYY : satu baris per reservasi, YYYY = tahun tanggal mulai
  *      jns             jenis pekerjaan
@@ -15,7 +15,7 @@
   // Riwayat: m = bagian yang dibuka, bln = bulan yang dipakai semua bagian
   var P = { m: '', bln: '' };
   // Bagian Riwayat dari luar mesin ini, mis. rapat, dan urutan bagiannya. Menu dengan c.fitur hanya tampil bila dinyalakan di Pengaturan
-  var LUAR = {}, URUT = ['layanan', 'rapat', 'listrik', 'perbaikan'];
+  var LUAR = {}, URUT = ['layanan', 'rapat', 'listrik', 'perbaikan', 'atk'];
   function hidup(c) { return !c.fitur || G.fitur(c.fitur); }
   function bagian() { return URUT.concat(Object.keys(M).filter(function (k) { return URUT.indexOf(k) < 0; })).filter(function (k) { return LUAR[k] || (M[k] && hidup(M[k])); }); }
 
@@ -140,12 +140,12 @@
     var S = c.S, l = cocokK(c, j), on = {}; S.f.b.forEach(function (x) { on[x.n] = 1; });
     if (!l.length) return '<p class="muted center" style="margin:14px 0">' + (j.katalog().length ? 'Tidak ada yang cocok. Pakai tombol Tulis sendiri di bawah.' : 'Daftarnya belum dimuat. Pakai tombol Tulis sendiri di bawah.') + '</p>';
     return '<div class="plist" role="group" aria-label="' + esc(j.katalogT) + '">' + l.slice(0, MAKS).map(function (x) {
-      return '<label class="pl"><input type="checkbox" data-chg="rsv.katalog" data-id="' + esc(x.id) + '"' + (on[x.n] ? ' checked' : '') + '><span>' + esc(x.n) + (S.g ? '' : '<small class="muted">' + esc(x.g) + '</small>') + '</span><b>' + (x.h ? G.rp(x.h) : '') + '<small class="muted">per ' + esc(x.s) + '</small></b></label>';
+      return '<label class="pl"><input type="checkbox" data-chg="rsv.katalog" data-id="' + esc(x.id) + '"' + (on[x.n] ? ' checked' : '') + '><span>' + esc(x.n) + (S.g && !x.th ? '' : '<small class="muted">' + esc([S.g ? '' : x.g, x.th ? 'harga ' + x.th : ''].filter(Boolean).join(', ')) + '</small>') + '</span><b>' + (x.h ? G.rp(x.h) : '') + '<small class="muted">per ' + esc(x.s) + (j.stok ? ', stok ' + (x.stok >= 0 ? G.nf(x.stok) : '-') : '') + '</small></b></label>';
     }).join('') + '</div>' + (l.length > MAKS ? '<p class="small muted ket2">' + (l.length - MAKS) + ' lainnya belum tampil. Persempit pencarian atau pilih kelompoknya.</p>' : '');
   }
   function hKatalog(c, j) {
     var gr = G.uniq(j.katalog().map(function (x) { return x.g; }));
-    return '<div class="wide pilihan"><div class="fleet-fld"><span>' + esc(j.katalogT) + '</span></div><div class="combo"><input class="input" type="search" id="r_q" value="' + esc(c.S.q) + '" placeholder="' + esc(j.cariPh) + '" data-inp="rsv.cari" aria-label="' + esc(j.katalogT) + '">' + (gr.length > 1 ? G.filt('r_g', 'Semua kelompok', gr, c.S.g, 'rsv.grup') : '') + '</div><div id="rDaftar">' + hDaftarK(c, j) + '</div></div>';
+    return '<div class="wide pilihan">' + (j.stok ? '<div class="kepala"><div class="fleet-fld"><span>' + esc(j.katalogT) + '</span></div>' + G.btn('Harga dan stok', j.stok, { cls: 'sm', v: j.k }) + '</div>' : '<div class="fleet-fld"><span>' + esc(j.katalogT) + '</span></div>') + '<div class="combo"><input class="input" type="search" id="r_q" value="' + esc(c.S.q) + '" placeholder="' + esc(j.cariPh) + '" data-inp="rsv.cari" aria-label="' + esc(j.katalogT) + '">' + (gr.length > 1 ? G.filt('r_g', 'Semua kelompok', gr, c.S.g, 'rsv.grup') : '') + '</div><div id="rDaftar">' + hDaftarK(c, j) + '</div></div>';
   }
 
   // Lokasi dipilih dari daftar: saring area dan kelompok, cari nama jalan, lalu centang
@@ -201,7 +201,7 @@
     var fg = w(mh ? 'Fungsi pemohon' : 'Fungsi peminta', G.sel('r_fungsi', [['', 'Pilih fungsi…']].concat(G.fungsiList([f.fungsi])), f.fungsi, 'rsv.fungsi')), us = w(mh ? 'Diajukan oleh' : 'Nama peminta', '<span id="rUser">' + hUser(f) + '</span>');
     return '<form class="card card-pad" id="rsvForm" data-sub="rsv.simpan"><h4 class="section-title">' + (S.edit ? 'Ubah reservasi No. ' + esc(f.no) : (mh ? 'Permohonan ' : 'Reservasi ') + esc(c.nama)) + '</h4>' + hJenis(c, f, j) + (j.no ? '<h4 class="jenis-t">' + esc((j.no ? j.no + '. ' : '') + (j.judulT || j.t)) + '</h4>' : '') + '<div class="fleet-form">' +
       (j.lok && j.lokDulu ? hLok(c, j, f) : '') + (mh ? w('Tanggal permintaan', G.inp('r_minta', f.minta, { type: 'date', attr: 'required' })) + fg + us + w('Jabatan', G.inp('r_jab', f.jab)) : '') +
-      w(mh ? 'Tanggal pelaksanaan' : 'Tanggal', G.inp('r_tgl', f.tgl, { type: 'date', chg: 'rsv.ubah', attr: 'required' })) + w('Sampai tanggal', G.inp('r_tgl2', f.tgl2, { type: 'date', chg: 'rsv.ubah' }), '', 'Kosongkan bila satu hari') +
+      w(j.barang ? 'Tanggal dibutuhkan' : mh ? 'Tanggal pelaksanaan' : 'Tanggal', G.inp('r_tgl', f.tgl, { type: 'date', chg: 'rsv.ubah', attr: 'required' })) + (j.barang ? '' : w('Sampai tanggal', G.inp('r_tgl2', f.tgl2, { type: 'date', chg: 'rsv.ubah' }), '', 'Kosongkan bila satu hari')) +
       (j.judul ? w(j.judul, G.inp('r_judul', f.judul, { list: 'r_dl_judul', ph: 'Mis. ' + j.contoh }) + dl('r_dl_judul', saran(j.saranJudul).concat(pernah(c, j, 'judul'))), 'wide') : '') +
       (j.keg ? w(j.keg, G.inp('r_keg', f.keg, { list: 'r_dl_keg', ph: j.kegPh }) + dl('r_dl_keg', pernah(c, j, 'keg')), 'wide') : '') +
       (j.lokasi ? hLokasi(c, j) : '') +
@@ -386,8 +386,8 @@
   function mohon(c, r, d) {
     var j = jn(c, r.jns), s = rapatSet(), a = r.minta ? r : Object.assign(awalMohon(c, j), { minta: r.dibuat || r.tgl, jab: d.jabMinta, perihal: perihalAuto(c, r.jns, r.sft) }), jd = kepala(c, r);
     return G.pdfMohon({ file: 'Form Permohonan ' + jd + ' No ' + r.no + ' ' + r.tgl, judul: jd, no: r.no, minta: a.minta, kepada: a.kepada, dari: a.jab || r.fungsi, perihal: a.perihal, kota: s.kota,
-      rinci: [['Pekerjaan', jd], [j.lok || 'Lokasi', r.lok]].concat(r.huni ? [['Penghuni', r.huni]] : [], [ ['Waktu pelaksanaan', G.fmtDate(r.tgl) + (r.tgl2 ? ' sd ' + G.fmtDate(r.tgl2) : '') + (r.jam ? ', pukul ' + r.jam.replace(':', '.') + ' WIB' : '')], ['Fungsi pemohon', r.fungsi], ['No. HP pemohon', r.hp && G.hp(r.hp)], ['Pelaksana', r.pic]]), mendesak: !!r.prio, beban: [['Cost Center', a.cc], ['G/L. Account', a.gl], ['WBS / IO', a.wbs]],
-      baris: baris(r).map(function (x) { return [(j.ukuran ? x.n + ' ' + j.ukuran(x) : x.n) + (j.katalog && x.lk ? ' (' + x.lk + ')' : ''), G.nf(x.q) + ' ' + (x.s || '')]; }), ket: r.ket, pemohon: r.user, jab: a.jab, setuju: a.setuju, setujuj: a.setujuj, proses: a.proses, prosesj: a.prosesj });
+      harga: !!j.barang, total: jml((r.b || []).map(function (x) { return Math.round(x.q * (x.h || 0)); })), rinci: [[j.barang ? 'Permohonan' : 'Pekerjaan', jd], [j.lok || 'Lokasi', r.lok]].concat(r.huni ? [['Penghuni', r.huni]] : [], [ [j.barang ? 'Tanggal dibutuhkan' : 'Waktu pelaksanaan', G.fmtDate(r.tgl) + (r.tgl2 ? ' sd ' + G.fmtDate(r.tgl2) : '') + (r.jam ? ', pukul ' + r.jam.replace(':', '.') + ' WIB' : '')], ['Fungsi pemohon', r.fungsi], ['No. HP pemohon', r.hp && G.hp(r.hp)]], j.barang ? [] : [['Pelaksana', r.pic]]), mendesak: !!r.prio, beban: [['Cost Center', a.cc], ['G/L. Account', a.gl], ['WBS / IO', a.wbs]],
+      baris: baris(r).map(function (x) { return [(j.ukuran ? x.n + ' ' + j.ukuran(x) : x.n) + (j.katalog && x.lk ? ' (' + x.lk + ')' : ''), G.nf(x.q) + ' ' + (x.s || ''), x.h ? G.nf(x.h) : '-', x.h ? G.nf(Math.round(x.q * x.h)) : '-']; }), ket: r.ket, pemohon: r.user, jab: a.jab, setuju: a.setuju, setujuj: a.setujuj, proses: a.proses, prosesj: a.prosesj });
   }
   // Laporan bulanan: semua reservasi bulan itu yang tidak batal, satu baris per reservasi
   async function laporan(c, bln) {
@@ -511,6 +511,7 @@
   //   lengkapi(rec) = isian yang dicatat otomatis saat reservasi disimpan, mis. huni = penghuni rumah
   //   jenis: [{ k, t, lokasi | barisT + kolom, area, sat, penuh, judul, keg, lok, lokWajib, lokUbah(f), jam, zona, prio, pic, foto, gs, harga, resi, jeda, kepala(r), txt(x, q), pdf(r, d),
   //     no + judulT = nomor dan judul di atas form, p = nama pendek di tombol, g = kelompok, lama = tidak ditawarkan untuk reservasi baru, mohon = form dan PDF permohonan,
+  //     barang = permohonan barang, harganya ikut di PDF, stok = tombol untuk mengisi harga dan stok daftarnya,
   //     siapkan(x) = sesuaikan baris reservasi lama dengan kolom yang sekarang,
   //     katalog() = daftar [{ id, g, n, s, h }] yang dicentang menjadi baris rincian (isiBaru(f, x) = isian awal lain untuk barisnya, katalogT, katalogKosong, cariPh = tulisannya), lokDulu = lokasi diisi paling atas, info(f, j) tampil di bawahnya }]
   G.rsv = {
