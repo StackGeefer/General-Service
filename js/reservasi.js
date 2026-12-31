@@ -11,7 +11,7 @@
  */
 (function (root) {
   'use strict';
-  var G = root.GS, esc = G.esc, $ = G.$, M = {}, MAKS = 60, RW = 'pelayanan-riwayat';
+  var G = root.GS, esc = G.esc, $ = G.$, M = {}, MAKS = 60, RW = 'pelayanan-riwayat', STOK = '*stok';
   // Riwayat: m = bagian yang dibuka, bln = bulan yang dipakai semua bagian
   var P = { m: '', bln: '' };
   // Bagian Riwayat dari luar mesin ini, mis. rapat, dan urutan bagiannya. Menu dengan c.fitur hanya tampil bila dinyalakan di Pengaturan
@@ -135,17 +135,17 @@
 
   // Pekerjaan atau material dari daftar kontrak: cari atau pilih kelompok, lalu centang. Tiap yang dicentang menjadi satu baris rincian
   // Yang cocok dengan nama pekerjaannya di atas, lalu yang hanya cocok dengan nama kelompoknya
-  function cocokK(c, j) { var S = c.S; var l = j.katalog().filter(function (x) { return (!S.g || x.g === S.g) && (!S.q || G.match(S.q, [x.n, x.g])); }), a = S.q ? l.filter(function (x) { return G.match(S.q, [x.n]); }) : l; return a.length === l.length ? l : a.concat(l.filter(function (x) { return a.indexOf(x) < 0; })); }
+  function cocokK(c, j) { var S = c.S; var l = j.katalog().filter(function (x) { return (!S.g || (S.g === STOK ? x.stok > 0 : x.g === S.g)) && (!S.q || G.match(S.q, [x.n, x.g])); }), a = S.q ? l.filter(function (x) { return G.match(S.q, [x.n]); }) : l; return a.length === l.length ? l : a.concat(l.filter(function (x) { return a.indexOf(x) < 0; })); }
   function hDaftarK(c, j) {
     var S = c.S, l = cocokK(c, j), on = {}; S.f.b.forEach(function (x) { on[x.n] = 1; });
     if (!l.length) return '<p class="muted center" style="margin:14px 0">' + (j.katalog().length ? 'Tidak ada yang cocok. Pakai tombol Tulis sendiri di bawah.' : 'Daftarnya belum dimuat. Pakai tombol Tulis sendiri di bawah.') + '</p>';
     return '<div class="plist" role="group" aria-label="' + esc(j.katalogT) + '">' + l.slice(0, MAKS).map(function (x) {
-      return '<label class="pl"><input type="checkbox" data-chg="rsv.katalog" data-id="' + esc(x.id) + '"' + (on[x.n] ? ' checked' : '') + '><span>' + esc(x.n) + (S.g && !x.th ? '' : '<small class="muted">' + esc([S.g ? '' : x.g, x.th ? 'harga ' + x.th : ''].filter(Boolean).join(', ')) + '</small>') + '</span><b>' + (x.h ? G.rp(x.h) : '') + '<small class="muted">per ' + esc(x.s) + (j.stok ? ', stok ' + (x.stok >= 0 ? G.nf(x.stok) : '-') : '') + '</small></b></label>';
+      return '<label class="pl"><input type="checkbox" data-chg="rsv.katalog" data-id="' + esc(x.id) + '"' + (on[x.n] ? ' checked' : '') + '><span>' + esc(x.n) + (S.g && S.g !== STOK && !x.th ? '' : '<small class="muted">' + esc([S.g && S.g !== STOK ? '' : x.g, x.th ? 'harga ' + x.th : ''].filter(Boolean).join(', ')) + '</small>') + '</span><b>' + (x.h ? G.rp(x.h) : '') + '<small class="muted">per ' + esc(x.s) + (j.stok ? ', stok ' + (x.stok > 0 ? '<b>' + G.nf(x.stok) + '</b>' : x.stok === 0 ? '<span class="kurang">0</span>' : '-') : '') + '</small></b></label>';
     }).join('') + '</div>' + (l.length > MAKS ? '<p class="small muted ket2">' + (l.length - MAKS) + ' lainnya belum tampil. Persempit pencarian atau pilih kelompoknya.</p>' : '');
   }
   function hKatalog(c, j) {
     var gr = G.uniq(j.katalog().map(function (x) { return x.g; }));
-    return '<div class="wide pilihan">' + (j.stok ? '<div class="kepala"><div class="fleet-fld"><span>' + esc(j.katalogT) + '</span></div>' + G.btn('Harga dan stok', j.stok, { cls: 'sm', v: j.k }) + '</div>' : '<div class="fleet-fld"><span>' + esc(j.katalogT) + '</span></div>') + '<div class="combo"><input class="input" type="search" id="r_q" value="' + esc(c.S.q) + '" placeholder="' + esc(j.cariPh) + '" data-inp="rsv.cari" aria-label="' + esc(j.katalogT) + '">' + (gr.length > 1 ? G.filt('r_g', 'Semua kelompok', gr, c.S.g, 'rsv.grup') : '') + '</div><div id="rDaftar">' + hDaftarK(c, j) + '</div></div>';
+    return '<div class="wide pilihan">' + (j.stok ? '<div class="kepala"><div class="fleet-fld"><span>' + esc(j.katalogT) + '</span></div>' + G.btn('Harga dan stok', j.stok, { cls: 'sm', v: j.k }) + '</div>' : '<div class="fleet-fld"><span>' + esc(j.katalogT) + '</span></div>') + '<div class="combo"><input class="input" type="search" id="r_q" value="' + esc(c.S.q) + '" placeholder="' + esc(j.cariPh) + '" data-inp="rsv.cari" aria-label="' + esc(j.katalogT) + '">' + (gr.length > 1 ? G.filt('r_g', 'Semua kelompok', (j.stok ? [[STOK, 'Data stok: yang ada di gudang']] : []).concat(gr), c.S.g, 'rsv.grup') : '') + '</div><div id="rDaftar">' + hDaftarK(c, j) + '</div></div>';
   }
 
   // Lokasi dipilih dari daftar: saring area dan kelompok, cari nama jalan, lalu centang
@@ -258,6 +258,8 @@
     try { await DB.save(ch, 'reservasi ' + c.nama.toLowerCase()); G.toast(msg); return true; } catch (e) { G.toast('Belum tersimpan. ' + e.message, true); return false; } finally { G.loading(false); }
   }
   function ganti(c, r, o) { var ch = {}; ch[berkas(c, r.tgl)] = function (l) { return l.map(function (x) { return x.id === r.id ? G.cap(Object.assign({}, x, o)) : x; }); }; return ch; }
+  // Perubahan status atau hasil, beserta data lain yang ikut berubah
+  function berubah(c, r, o) { if (c.turut) o = Object.assign({}, o, c.turut(Object.assign({}, r, o), r)); return Object.assign(ganti(c, r, o), c.ikut ? c.ikut(Object.assign({}, r, o), r) : {}); }
   function ada(x) { return !!(x.n || x.i || x.lk); }
   function periksa(c, f, j) {
     var b = f.b.filter(ada), kr = '';
@@ -278,6 +280,7 @@
     if (j.mohon) MOHON.forEach(function (k) { rec[k] = f[k] || ''; });
     if (j.lokasi) rec.l = f.l; else rec.b = f.b.filter(ada).map(function (x) { var o = {}; Object.keys(x).forEach(function (k) { if (x[k] !== '') o[k] = x[k]; }); if (j.nama) o.n = j.nama(x); return o; });
     if (c.lengkapi) c.lengkapi(rec);
+    var kini = Object.assign({ status: 'Terjadwal' }, lama, rec, { id: id }); if (c.turut) Object.assign(rec, c.turut(kini, lama));
     if (lama && berkas(c, lama.tgl) !== berkas(c, rec.tgl)) ch[berkas(c, lama.tgl)] = function (l) { return l.filter(function (r) { return r.id !== id; }); };
     ch[berkas(c, rec.tgl)] = function (l) {
       var ubah = false, no = l.reduce(function (a, r) { return Math.max(a, +r.no || 0); }, 0) + 1;
@@ -285,7 +288,7 @@
       if (!ubah) l.push(G.cap(Object.assign({ status: 'Terjadwal', dibuat: G.today() }, lama || {}, rec, { id: id, no: no })));
       return l;
     };
-    if (c.ikut) Object.assign(ch, c.ikut(Object.assign({ status: 'Terjadwal' }, lama, rec)));
+    if (c.ikut) Object.assign(ch, c.ikut(Object.assign(kini, rec), lama));
     if (!(await tulis(c, ch, lama ? 'Perubahan tersimpan' : 'Reservasi tersimpan'))) return;
     S.hari = rec.tgl; S.edit = null; S.jns = f.jns; S.q = ''; S.f = baru(c, f.jns); await G.render();
     if (root.innerWidth <= 960 && $('#rsvHari')) $('#rsvHari').scrollIntoView({ block: 'start' });
@@ -293,7 +296,7 @@
   async function status(id, st) {
     var c = C(), r = satu(c, id); if (!r) return;
     if (st === 'Batal' && !(await G.ask('Batalkan reservasi ini?', '<p>' + esc(kepala(c, r) + ', ' + G.fmtDate(r.tgl)) + '.</p><p class="muted small">Reservasi tidak dihapus. Data tetap ada di Riwayat dan bisa dijadwalkan lagi.</p>', 'Batalkan reservasi', true))) return;
-    if (await tulis(c, Object.assign(ganti(c, r, { status: st }), c.ikut ? c.ikut(Object.assign({}, r, { status: st })) : {}), st === 'Batal' ? 'Reservasi dibatalkan' : 'Reservasi dijadwalkan lagi')) { G.closeDrawer(); G.bacaIsian(G.route()); return G.render(); }
+    if (await tulis(c, berubah(c, r, { status: st }), st === 'Batal' ? 'Reservasi dibatalkan' : 'Reservasi dijadwalkan lagi')) { G.closeDrawer(); G.bacaIsian(G.route()); return G.render(); }
   }
 
   // ---------- Hasil pekerjaan ----------
@@ -311,7 +314,7 @@
     if (salah) return G.toast('Angka tidak terbaca. Contoh: 1.250,5', true); if (!o.sls.tgl) return G.toast('Isi tanggal selesai', true); if (o.sls.tgl > G.today()) return G.toast('Tanggal selesai tidak boleh melewati hari ini', true);
     if ((j.sat || !j.lokasi) && a.length && !jml(a.map(function (x) { return x.r; }))) return G.toast('Isi volume atau jumlah yang dikerjakan', true);
     var baru1 = r.status !== 'Selesai', ss = a.filter(function (x) { return x.r === 0; });
-    o[k] = a; if (!(await tulis(c, Object.assign(ganti(c, r, o), c.ikut ? c.ikut(Object.assign({}, r, o)) : {}), 'No. ' + r.no + ' selesai'))) return; G.closeDrawer(); G.bacaIsian(G.route());
+    o[k] = a; if (!(await tulis(c, berubah(c, r, o), 'No. ' + r.no + ' selesai'))) return; G.closeDrawer(); G.bacaIsian(G.route());
     // Yang belum dikerjakan disiapkan di form, tinggal pilih tanggal barunya
     if (baru1 && ss.length && await G.ask('Jadwalkan yang belum dikerjakan?', '<p>' + ss.length + (j.lokasi ? ' lokasi' : ' baris') + ' belum dikerjakan: ' + esc(ss.slice(0, 5).map(function (x) { return x.n; }).join(', ')) + (ss.length > 5 ? ', dan lainnya' : '') + '.</p>', 'Siapkan reservasi')) {
       if (!(await G.bolehTimpa(c.id))) return G.render();
@@ -507,7 +510,7 @@
   // c: { id, nama, ket, jenis, area, data, atur(bln), lokasi(), lokasiBaru(area), info(f, j), tautan, pdfBulan(bln), spkRinci(bln), spkWas, riwayat() }
   //   riwayat() mengisi bagiannya di menu Riwayat: { ket: keterangan di bawah nama bulan, tab: pilihan dan tombol, isi, nav: pengganti pilihan bulan }
   //   perlu = data tambahan yang ikut dimuat, fitur = kunci di Pengaturan > Menu yang ditampilkan, tanpaSpk = tanpa SPK bulanan
-  //   ikut(r) = perubahan data lain yang disimpan bersama reservasi atau hasilnya
+  //   ikut(r, lama) = perubahan data lain yang disimpan bersama reservasi atau hasilnya, turut(r, lama) = isian tambahan untuk reservasinya sendiri
   //   lengkapi(rec) = isian yang dicatat otomatis saat reservasi disimpan, mis. huni = penghuni rumah
   //   jenis: [{ k, t, lokasi | barisT + kolom, area, sat, penuh, judul, keg, lok, lokWajib, lokUbah(f), jam, zona, prio, pic, foto, gs, harga, resi, jeda, kepala(r), txt(x, q), pdf(r, d),
   //     no + judulT = nomor dan judul di atas form, p = nama pendek di tombol, g = kelompok, lama = tidak ditawarkan untuk reservasi baru, mohon = form dan PDF permohonan,
