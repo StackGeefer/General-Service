@@ -58,10 +58,12 @@
   var SURAT = [['tgl', 'tanggal'], ['jam', 'jam'], ['driver', 'driver'], ['nopol', 'nomor polisi'], ['unit', 'unit'], ['sebut', 'yang dilayani'], ['keperluan', 'keperluan'], ['asal', 'asal'], ['tujuan', 'tujuan'], ['balik', 'pulang pergi'], ['user', 'pemakai']];
   function isiSurat(r) { return SURAT.map(function (k) { return String(r[k[0]] || ''); }); }
   function berubah(r) { var s = isiSurat(r); return r.ctk ? SURAT.filter(function (k, i) { return s[i] !== r.ctk.s[i]; }).map(function (k) { return k[1]; }) : []; }
-  function belumCetak(t) { return daftar(t).filter(function (r) { return r.status === 'Terjadwal' && (!r.ctk || berubah(r).length); }); }
+  // Tanggal yang sudah lewat tetap bisa diprint, juga yang kendaraannya sudah kembali
+  function bisaCetak(r) { return r.status === 'Terjadwal' || r.tgl < G.today(); }
+  function belumCetak(t) { return daftar(t).filter(function (r) { return bisaCetak(r) && (!r.ctk || berubah(r).length); }); }
   // Surat dari print terakhir di tanggal itu, untuk dibatalkan. Kosong kalau semuanya memang sudah harus diprint lagi
   function printAkhir(t) {
-    var l = daftar(t).filter(function (r) { return r.status === 'Terjadwal' && r.ctk; }), at = l.reduce(function (a, r) { return r.ctk.at > a ? r.ctk.at : a; }, '');
+    var l = daftar(t).filter(function (r) { return bisaCetak(r) && r.ctk; }), at = l.reduce(function (a, r) { return r.ctk.at > a ? r.ctk.at : a; }, '');
     l = l.filter(function (r) { return r.ctk.at === at; }); return l.some(function (r) { return !berubah(r).length; }) ? l : [];
   }
   function noSurat(r) { return r.spj ? String(r.spj).padStart(4, '0') + '/' + r.tgl.slice(0, 4) : ''; }
@@ -158,21 +160,24 @@
   function kartuHari() {
     var t = G.today(), b = besok(), dua = dekat();
     function salin(h, l) { var n = daftar(h).length; return G.btn(l + ' (' + n + ')', 'krp.copyHari', { cls: 'success', v: h, dis: !n }); }
-    return '<div class="card card-pad" id="krpHari"><div class="salin2">' + salin(t, 'Copy Hari Ini') + salin(b, 'Copy Besok') + (G.canEdit() ? tblPrint(t, 'Hari Ini') + tblPrint(b, 'Besok') + tblBatal(t, ' k1') + tblBatal(b, ' k2') : '') + '</div><div class="harih"><button type="button" class="icon-btn" data-act="krp.geser" data-v="-1" aria-label="' + (dua ? 'Kemarin' : 'Hari sebelumnya') + '">‹</button><div class="harit"><b>' + (dua ? 'Hari ini dan besok' : esc(G.fmtHari(K.hari).split(',')[0])) + '</b><span class="muted">' + (dua ? esc(G.fmtShort(t) + ' dan ' + G.fmtShort(b)) : esc(G.fmtDate(K.hari))) + '</span></div><button type="button" class="icon-btn" data-act="krp.geser" data-v="1" aria-label="' + (dua ? 'Lusa' : 'Hari berikutnya') + '">›</button></div>' +
+    return '<div class="card card-pad" id="krpHari"><div class="salin2">' + salin(t, 'Copy Hari Ini') + salin(b, 'Copy Besok') + (G.canEdit() ? tblPrint(t, 'Hari Ini') + tblPrint(tglP(), 'Tanggal') + tblBatal(t, ' k1') + pilihTgl() : '') + '</div><div class="harih"><button type="button" class="icon-btn" data-act="krp.geser" data-v="-1" aria-label="' + (dua ? 'Kemarin' : 'Hari sebelumnya') + '">‹</button><div class="harit"><b>' + (dua ? 'Hari ini dan besok' : esc(G.fmtHari(K.hari).split(',')[0])) + '</b><span class="muted">' + (dua ? esc(G.fmtShort(t) + ' dan ' + G.fmtShort(b)) : esc(G.fmtDate(K.hari))) + '</span></div><button type="button" class="icon-btn" data-act="krp.geser" data-v="1" aria-label="' + (dua ? 'Lusa' : 'Hari berikutnya') + '">›</button></div>' +
       (dua ? hHari(t, 'Hari ini') + hHari(b, 'Besok') : hHari(K.hari, '')) + '</div>';
   }
   // Hanya surat baru atau yang isinya berubah yang dihitung. Terbuka lagi begitu ada tambahan atau perubahan
   function tblPrint(t, nm, cls) { var n = belumCetak(t).length; return G.btn('Print ' + nm + ' (' + n + ')', 'krp.cetakHari', { cls: 'primary' + (cls || ''), v: t, dis: !n, title: 'Print surat jalan yang baru atau berubah' }); }
   function tblBatal(t, cls) { var n = printAkhir(t).length; return n ? G.btn('Batalkan Print', 'krp.cetakBatal', { cls: 'danger primary' + cls, v: t, title: 'Kembalikan ' + n + ' surat dari print terakhir menjadi belum diprint' }) : ''; }
+  // Print untuk tanggal yang dipilih, misalnya SPJ kemarin yang belum sempat diprint. Selama belum dipilih, tanggalnya besok
+  function tglP() { return !dekat() ? K.hari : K.tp === G.today() ? K.tp : besok(); }
+  function pilihTgl() { return '<label class="k2 tgl-lain"><span>Tanggal yang diprint</span>' + G.inp('k_tglp', tglP(), { type: 'date', chg: 'krp.tglPrint' }) + '</label>' + (tglP() === G.today() ? '' : tblBatal(tglP(), ' k2')); }
   function hCetak(r) {
-    var g = berubah(r); if (!G.canEdit() || r.status !== 'Terjadwal' || r.tgl < G.today()) return '';
+    var g = berubah(r); if (!G.canEdit() || !bisaCetak(r)) return '';
     return '<div class="krp-ctk small">' + (g.length ? G.badge('Print ulang', 'warn') + '<span>Berubah: ' + esc(g.join(', ')) + '</span>' : r.ctk ? G.badge('Sudah diprint', 'ok') + '<span class="muted">' + esc(G.stampTxt(r.ctk.at)) + '</span>' : G.badge('Belum diprint', 'ro')) +
       G.btn(r.ctk && !g.length ? 'Print lagi' : 'Print', 'krp.cetakSatu', { cls: 'sm', id: r.id }) + '</div>';
   }
   // Request satu tanggal. nama = 'Hari ini' atau 'Besok', kosong untuk tanggal lain
   function hHari(t, nama) {
     var l = daftar(t), j = nama === 'Besok' ? [] : jalan(t);
-    return '<section class="krp-hari">' + (nama ? '<h4 class="section-title">' + nama + ', ' + esc(G.fmtHari(t)) + (l.length ? ' (' + l.length + ')' : '') + '</h4>' : l.length ? G.btn('Copy ' + G.fmtShort(t) + ' (' + l.length + ')', 'krp.copyHari', { cls: 'full', v: t }) + (G.canEdit() && t > G.today() ? tblPrint(t, G.fmtShort(t), ' full') + tblBatal(t, ' full') : '') : '') +
+    return '<section class="krp-hari">' + (nama ? '<h4 class="section-title">' + nama + ', ' + esc(G.fmtHari(t)) + (l.length ? ' (' + l.length + ')' : '') + '</h4>' : l.length ? G.btn('Copy ' + G.fmtShort(t) + ' (' + l.length + ')', 'krp.copyHari', { cls: 'full', v: t }) : '') +
       (l.length ? '<div class="krp-list">' + l.map(function (r, i) {
         return '<div class="krp-it"><pre>' + esc(blok(r, i + 1)) + '</pre><div class="krp-meta small muted">' + esc([r.fungsi, r.user, r.keperluan, r.pax ? r.pax + ' orang' : '', r.status === 'Selesai' ? 'Selesai' : ''].filter(Boolean).join(' · ')) + '</div>' + G.oleh(r, 'krp.sejarah') + hCetak(r) + hBasi(r) + '<div class="fleet-acts">' +
           G.btn('Copy', 'krp.copy', { cls: 'sm', id: r.id }) + G.btn('Surat Jalan', 'krp.surat', { cls: 'sm', id: r.id, title: 'Unduh Surat Perintah Perjalanan' }) + (G.canEdit() ? G.btn('Ubah', 'krp.ubahData', { cls: 'sm', id: r.id }) + G.btn('Pakai lagi', 'krp.salin', { cls: 'sm', id: r.id, title: 'Buat request baru dengan isi yang sama' }) + G.btn('Hapus', 'krp.hapus', { cls: 'sm danger', id: r.id }) : '') + '</div></div>';
@@ -419,7 +424,8 @@
     driver: function (el) { var f = bacaForm(); f.driver = el.value; f.hp = (driver(f.driver) || {}).hp || ''; segarForm(); },
     kosong: function () { K.f = baru(); segarForm(); },
     batalUbah: function () { K.edit = null; K.f = baru(); segarForm(); },
-    geser: async function (el) { var n = +el.getAttribute('data-v'); K.hari = G.addDays(dekat() ? (n > 0 ? besok() : G.today()) : K.hari, n); await muat(K.hari); if (!K.edit && K.f && !K.f.user && !K.f.tujuan) { K.f.tgl = K.hari; segarForm(); } segarHari(); },
+    tglPrint: async function (el) { var t = el.value; if (t && !/^20\d\d-/.test(t)) return; K.tp = t; K.hari = t || G.today(); await muat(K.hari); segarHari(); },
+    geser: async function (el) { var n = +el.getAttribute('data-v'); K.hari = G.addDays(dekat() ? (n > 0 ? besok() : G.today()) : K.hari, n); K.tp = ''; await muat(K.hari); if (!K.edit && K.f && !K.f.user && !K.f.tujuan) { K.f.tgl = K.hari; segarForm(); } segarHari(); },
     copyHari: function (el) { var t = el.getAttribute('data-v'); return G.copy(teks(t), 'Daftar ' + G.fmtDate(t) + ' tersalin'); },
     copy: function (el) { var r = cari(el.getAttribute('data-id')); if (r) { var i = daftar(r.tgl).map(function (x) { return x.id; }).indexOf(r.id); return G.copy('Tgl ' + G.dmy(r.tgl) + '\n\n' + blok(r, i < 0 ? 1 : i + 1), 'Request tersalin'); } },
     ubahData: async function (el) {

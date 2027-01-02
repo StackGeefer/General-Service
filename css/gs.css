@@ -88,6 +88,8 @@ button.oleh:hover { color: var(--brand); text-decoration: underline; }
 .salin2 .btn { height: 46px; padding: 0 8px; font-size: 15px; }
 .salin2 .k1 { grid-column: 1; }
 .salin2 .k2 { grid-column: 2; }
+.salin2 .tgl-lain span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--muted); }
+.salin2 .tgl-lain .input { width: 100%; min-width: 0; height: 46px; }
 .krp-hari + .krp-hari { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
 .krp-list { display: flex; flex-direction: column; gap: 12px; margin-top: 14px; }
 .krp-it { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
