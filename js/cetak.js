@@ -163,9 +163,9 @@
     });
   };
 
-  // Surat Perintah Perjalanan KRP mengikuti blangko Bagian Angkutan tanpa tabel petugas. Baris Kembali diisi driver.
+  // Surat Perintah Perjalanan KRP mengikuti blangko Bagian Angkutan tanpa tabel petugas. Jam kembali diisi driver, tanggalnya hanya terisi untuk pulang pergi.
   // Satu lembar A4 berisi dua surat dari dua request berbeda, atas dan bawah. Kalau jumlahnya ganjil, setengah lembar terakhir kosong. mentah: kembalikan isi PDF, tidak diunduh
-  // l: [{ no, th, driver, nopol, unit, untuk, dari, ke, jam, tgl, user, petugas }]
+  // l: [{ no, th, driver, nopol, unit, untuk, dari, ke, jam, tgl, kembali, user, petugas }]
   G.pdfJalan = function (file, l, mentah) {
     return buat(file, function (d, lg) { l.forEach(function (o, i) { if (i && i % 2 === 0) d.addPage(); jalan(d, lg, o, i % 2 ? 421 : 0); }); }, null, mentah);
   };
@@ -180,7 +180,7 @@
     label('No. Polisi', y); isi(o.nopol, V, V + 170, y); d.text('No. Armada :', V + 186, y); isi(o.unit, V + 254, b, y); y += 23;
     tebal(d, 1); var u = wrap(d, o.untuk, b - V - 6, 2); tebal(d); label('Untuk', y); isi(u[0], V, b, y); y += 21; isi(u[1] || '', V, b, y); y += 23;
     label('Dari', y); isi(o.dari, V, b, y); y += 23; label('Ke', y); isi(o.ke, V, b, y); y += 23;
-    waktu('Berangkat', jam(o.jam) + ' WIB', G.fmtDate(o.tgl)); waktu('Kembali', '', '');
+    waktu('Berangkat', jam(o.jam) + ' WIB', G.fmtDate(o.tgl)); waktu('Kembali', '', o.kembali ? G.fmtDate(o.kembali) : '');
     function tangan(x, j1, j2, n) { d.text(j1, x, y); d.text(j2, x, y + 13); tebal(d, 1); d.text(n ? wrap(d, n, 200, 1) : '', x, B - 16); tebal(d); d.line(x, B - 12.5, x + 200, B - 12.5); }
     y += 4; tangan(a, 'Ditandatangani oleh,', 'Si Pemakai', o.user); tangan(b - 200, 'Transportation Staff', 'Jr. Officer Facilities', o.petugas);
   }
