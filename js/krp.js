@@ -55,9 +55,10 @@
   }
   // Nomor surat jalan urut per tahun dan melekat di request (r.spj). Nomor request yang dihapus tidak dipakai lagi, batasnya di master.krpNo
   // Surat jalan yang sudah diprint mencatat isinya (ctk.s). Isi yang berubah sesudah itu perlu diprint lagi, isian yang tidak ada di surat tidak dihitung
-  var SURAT = [['tgl', 'tanggal'], ['jam', 'jam'], ['driver', 'driver'], ['nopol', 'nomor polisi'], ['unit', 'unit'], ['sebut', 'yang dilayani'], ['keperluan', 'keperluan'], ['asal', 'asal'], ['tujuan', 'tujuan'], ['balik', 'pulang pergi'], ['user', 'pemakai']];
-  function isiSurat(r) { return SURAT.map(function (k) { return String(r[k[0]] || ''); }); }
-  function berubah(r) { var s = isiSurat(r); return r.ctk ? SURAT.filter(function (k, i) { return s[i] !== r.ctk.s[i]; }).map(function (k) { return k[1]; }) : []; }
+  var SURAT = [['tgl', 'tanggal'], ['jam', 'jam'], ['driver', 'driver'], ['nopol', 'nomor polisi'], ['unit', 'unit'], ['sebut', 'yang dilayani'], ['keperluan', 'keperluan'], ['asal', 'asal'], ['tujuan', 'tujuan'], ['balik', 'pulang pergi'], ['user', 'pemakai'], ['kembali', 'tanggal kembali']];
+  // Catatan print sebelum tanggal kembali ada di surat tidak memuat isian itu, jadi tidak dianggap berubah
+  function isiSurat(r) { return SURAT.map(function (k) { return String((k[0] === 'kembali' ? r.balik && inap(r) && akhir(r) : r[k[0]]) || ''); }); }
+  function berubah(r) { var s = isiSurat(r); return r.ctk ? SURAT.filter(function (k, i) { return r.ctk.s[i] !== undefined && s[i] !== r.ctk.s[i]; }).map(function (k) { return k[1]; }) : []; }
   // Tanggal yang sudah lewat tetap bisa diprint, juga yang kendaraannya sudah kembali
   function bisaCetak(r) { return r.status === 'Terjadwal' || r.tgl < G.today(); }
   function belumCetak(t) { return daftar(t).filter(function (r) { return bisaCetak(r) && (!r.ctk || berubah(r).length); }); }
@@ -250,7 +251,7 @@
   }
   function dataSurat(r) {
     var p = ((DB.peek('master') || {}).pekerja || []).filter(function (x) { return x.aktif !== false && /officer facilities/i.test(x.jabatan || ''); })[0];
-    return { no: noSurat(r), th: r.tgl.slice(0, 4), driver: r.driver, nopol: r.nopol, unit: r.unit, untuk: 'Melayani ' + r.sebut + (r.keperluan ? ', ' + r.keperluan : ''), dari: r.asal || r.rute.split(' - ')[0], ke: (r.tujuan || r.rute.split(' - ')[1] || '') + (r.balik ? ' (pulang pergi)' : ''), jam: r.jam, tgl: r.tgl, user: r.user, petugas: p ? p.nama : '' };
+    return { no: noSurat(r), th: r.tgl.slice(0, 4), driver: r.driver, nopol: r.nopol, unit: r.unit, untuk: 'Melayani ' + r.sebut + (r.keperluan ? ', ' + r.keperluan : ''), dari: r.asal || r.rute.split(' - ')[0], ke: (r.tujuan || r.rute.split(' - ')[1] || '') + (r.balik ? ' (pulang pergi)' : ''), jam: r.jam, tgl: r.tgl, kembali: r.balik ? akhir(r) : '', user: r.user, petugas: p ? p.nama : '' };
   }
   // Print semua surat yang baru atau berubah di satu tanggal, atau satu surat saja (id) walau sudah pernah diprint.
   // Langsung dicatat sudah diprint begitu tombolnya diklik. Kalau print-nya tidak jadi, pengguna menekan Batalkan Print
